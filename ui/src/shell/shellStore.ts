@@ -22,6 +22,10 @@ export type Density = 'comfortable' | 'compact'
 export type Dialog =
   'preferences' | 'clone' | 'palette' | 'shortcuts' | 'layout'
 
+/** The tabs of the Preferences dialog. */
+export type PreferencesTab =
+  'appearance' | 'editor' | 'confirm' | 'assistant' | 'connectors' | 'updates'
+
 /** The connection that the connection form edits. */
 export type ConnectionEditing = { profile: ConnectionProfile; isNew: boolean }
 
@@ -39,6 +43,8 @@ type Persisted = LayoutSettings & {
 
 type ShellState = Persisted & {
   dialog: Dialog | null
+  /** The tab that the Preferences dialog shows first. `null` is the first tab. */
+  preferencesTab: PreferencesTab | null
   connectionEditing: ConnectionEditing | null
   /** The line and the column of the cursor in the editor, from 1. */
   cursor: { line: number; column: number } | null
@@ -61,6 +67,8 @@ type ShellState = Persisted & {
   zoomOut: () => void
   resetZoom: () => void
   openDialog: (dialog: Dialog) => void
+  /** Opens the Preferences dialog with `tab` as the selected tab. */
+  openPreferences: (tab: PreferencesTab) => void
   closeDialog: () => void
   editConnection: (editing: ConnectionEditing | null) => void
   setCursor: (cursor: { line: number; column: number } | null) => void
@@ -222,6 +230,7 @@ export const useShellStore = create<ShellState>((set, get) => {
   return {
     ...load(),
     dialog: null,
+    preferencesTab: null,
     connectionEditing: null,
     cursor: null,
 
@@ -279,8 +288,10 @@ export const useShellStore = create<ShellState>((set, get) => {
       change({ zoom: 1 })
       applyZoom(1)
     },
-    openDialog: (dialog) => set({ dialog }),
-    closeDialog: () => set({ dialog: null }),
+    openDialog: (dialog) => set({ dialog, preferencesTab: null }),
+    openPreferences: (tab) =>
+      set({ dialog: 'preferences', preferencesTab: tab }),
+    closeDialog: () => set({ dialog: null, preferencesTab: null }),
     editConnection: (connectionEditing) => set({ connectionEditing }),
     setCursor: (cursor) => set({ cursor }),
   }
@@ -292,6 +303,7 @@ export function resetShellStore(): void {
   useShellStore.setState({
     ...DEFAULTS,
     dialog: null,
+    preferencesTab: null,
     connectionEditing: null,
     cursor: null,
   })

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { commands } from '../bindings'
+import { activeQueryStore } from '../query/queryStore'
 import { ConnectionEditor } from '../shell/ConnectionEditor'
 import { resetShellStore } from '../shell/shellStore'
 import { useTabsStore } from '../tabs/tabsStore'
@@ -141,6 +142,54 @@ describe('ConnectionList', () => {
     await user.click(screen.getByRole('menuitem', { name: /Duplicate/ }))
 
     expect(commands.connectionDuplicate).toHaveBeenCalledWith('id-1')
+  })
+
+  test('the context menu sets the environment of a connection', async () => {
+    vi.mocked(commands.connectionSave).mockResolvedValue({
+      status: 'ok',
+      data: makeWorkspace([makeProfile({ environment: 'staging' })]),
+    })
+    const user = renderList([makeProfile()])
+    option('Local').focus()
+
+    await user.keyboard('{Shift>}{F10}{/Shift}')
+    await user.click(screen.getByRole('menuitem', { name: 'Set environment' }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Staging' }))
+
+    expect(commands.connectionSave).toHaveBeenCalledWith(
+      { ...makeProfile(), environment: 'staging' },
+      null,
+    )
+  })
+
+  test('the actions of the session are available only for the connection of the current tab', async () => {
+    const user = renderList()
+    const [tab] = useTabsStore.getState().tabs
+    useTabsStore.getState().setConnection(tab.id, 'id-1')
+    activeQueryStore().setState({
+      session: { id: 7, connectionId: 'id-1', version: '17.2' },
+    })
+
+    option('Live').focus()
+    await user.keyboard('{Shift>}{F10}{/Shift}')
+    expect(
+      screen.getByRole('menuitem', { name: 'Disconnect the current tab' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(
+      screen.getByRole('menuitem', { name: /Read the schema again/ }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Escape}')
+
+    option('Local').focus()
+    await user.keyboard('{Shift>}{F10}{/Shift}')
+    expect(
+      screen.getByRole('menuitem', { name: /Read the schema again/ }),
+    ).not.toHaveAttribute('aria-disabled')
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Disconnect the current tab' }),
+    )
+
+    expect(commands.sessionClose).toHaveBeenCalledWith(7)
   })
 
   test('Space shows the detail in a preview tab, and Enter connects the current tab', async () => {

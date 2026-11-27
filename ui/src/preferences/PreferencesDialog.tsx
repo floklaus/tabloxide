@@ -109,7 +109,10 @@ function Panel({ id, selected, children }: PanelProps) {
 }
 
 export function PreferencesDialog({ onClose }: Props) {
-  const [tab, setTab] = useState<TabId>('appearance')
+  // A menu can open the dialog on one tab, for example on "AI assistant".
+  const [tab, setTab] = useState<TabId>(
+    () => useShellStore.getState().preferencesTab ?? 'appearance',
+  )
   const stored = usePreferencesStore((state) => state.preferences)
   const save = usePreferencesStore((state) => state.save)
   const [draft, setDraft] = useState<Preferences>(stored)

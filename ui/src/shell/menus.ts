@@ -1,6 +1,5 @@
 import { engineLabel, serverLabel } from '../engines/engineStore'
 import type { Engine, Environment } from '../bindings'
-import { useConnectionStore } from '../connections/connectionStore'
 import { useGitStore } from '../git/gitStore'
 import { relativeTime } from '../lib/relativeTime'
 import { activeQueryStore } from '../query/queryStore'
@@ -29,10 +28,11 @@ const ENVIRONMENTS: { value: Environment; label: string }[] = [
   { value: 'production', label: 'Production' },
 ]
 
-function action(command: Command): MenuItem {
+/** The menu item of a command. `label` replaces the label of the command. */
+function action(command: Command, label = command.label): MenuItem {
   return {
     kind: 'action',
-    label: command.label,
+    label,
     shortcut: command.shortcut,
     disabled: !command.isEnabled(),
     run: () => void command.run(),
@@ -146,20 +146,6 @@ export function recentItems(): MenuItem[] {
   }))
 }
 
-function environmentItems(): MenuItem[] {
-  const profile = activeConnection()
-  if (!profile) return []
-  return ENVIRONMENTS.map(({ value, label }) => ({
-    kind: 'radio',
-    label,
-    checked: profile.environment === value,
-    run: () =>
-      void useConnectionStore
-        .getState()
-        .save({ ...profile, environment: value }, null),
-  }))
-}
-
 /** The layouts as radio items, and the layout actions. */
 export function layoutItems(): MenuItem[] {
   const shell = useShellStore.getState()
@@ -197,12 +183,11 @@ export function layoutItems(): MenuItem[] {
 /** Returns the menus of the menu bar with the current state of each item. */
 export function buildMenus(): Menu[] {
   const commands = buildCommands()
-  const item = (id: string) => action(commandById(commands, id))
+  const item = (id: string, label?: string) =>
+    action(commandById(commands, id), label)
   const shell = useShellStore.getState()
   const recent = recentItems()
   const branches = branchItems()
-  const connections = connectionItems()
-  const environments = environmentItems()
   const check = (
     label: string,
     panel: keyof typeof shell.panels,
@@ -244,31 +229,19 @@ export function buildMenus(): Menu[] {
     },
     {
       label: 'Connections',
-      items: tidy([
-        item('connections.new'),
-        item('connections.edit'),
-        item('connections.duplicate'),
-        separator,
-        item('connections.connect'),
-        item('connections.disconnect'),
-        {
-          kind: 'submenu',
-          label: 'Switch connection',
-          items: connections,
-          disabled: connections.length === 0,
-        },
-        separator,
-        item('connections.refresh-schema'),
-        item('connections.test'),
-        {
-          kind: 'submenu',
-          label: 'Set environment',
-          items: environments,
-          disabled: environments.length === 0,
-        },
-        separator,
+      // Each section opens one screen. The screen has the detailed actions, for
+      // example the Connections view has the test and the change of a connection.
+      items: [
+        { kind: 'heading', label: 'Database' },
         item('connections.manage'),
-      ]),
+        separator,
+        { kind: 'heading', label: 'AI' },
+        // The heading gives "AI". The command palette shows the full label.
+        item('connections.ai', 'API key and model…'),
+        separator,
+        { kind: 'heading', label: 'Git' },
+        item('connections.git'),
+      ],
     },
     {
       label: 'Git',

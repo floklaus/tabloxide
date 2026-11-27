@@ -31,6 +31,13 @@ The section `Unreleased` collects the changes after the last release. Before you
 - **Propose a chart** asks the AI assistant for the settings of a chart. The request sends your question, and the names and the types of the columns. It sends no rows. Tabloxide checks the answer against the columns before the chart changes.
 - `docs/user/charts.md` describes the charts.
 
+### Connections menu
+
+- The **Connections** menu has three sections: **Database**, **AI**, and **Git**. Each section has one item, and the item opens the screen of its section.
+- **Manage connections…** shows the Connections view. **API key and model…** opens the tab **AI assistant** of the preferences. **Show the Git view** shows the Git view.
+- The menu does not list the actions of one connection now. The menu of a connection in the Connections view has them. Its new actions are **Disconnect the current tab**, **Read the schema again**, and **Set environment**.
+- The command palette has each command as before, and the shortcuts did not change.
+
 ### Run time and cancel
 
 - The status line of each result starts with the run time of the statement. A statement that failed or that you cancelled also shows its time.

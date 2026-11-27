@@ -96,6 +96,13 @@ export function switchConnection(connectionId: string | null): void {
   void (connectionId ? query.connect(connectionId) : query.disconnect())
 }
 
+/** Reads the schema of the connection of the active tab again. */
+export function readSchemaAgain(): void {
+  const profile = activeConnection()
+  if (profile) invalidateCatalog(profile.id)
+  void useSchemaStore.getState().refresh()
+}
+
 function runTarget(all: boolean) {
   const tab = activeTab()
   if (!tab) return
@@ -325,11 +332,7 @@ export function buildCommands(): Command[] {
       group: 'Connections',
       shortcut: 'F5',
       isEnabled: hasConnection,
-      run: () => {
-        const profile = activeConnection()
-        if (profile) invalidateCatalog(profile.id)
-        void useSchemaStore.getState().refresh()
-      },
+      run: readSchemaAgain,
     },
     {
       id: 'connections.test',
@@ -349,6 +352,20 @@ export function buildCommands(): Command[] {
       group: 'Connections',
       isEnabled: always,
       run: () => shell().showSidebar('connections'),
+    },
+    {
+      id: 'connections.ai',
+      label: 'AI: API key and model…',
+      group: 'Connections',
+      isEnabled: always,
+      run: () => shell().openPreferences('assistant'),
+    },
+    {
+      id: 'connections.git',
+      label: 'Show the Git view',
+      group: 'Connections',
+      isEnabled: always,
+      run: () => shell().showSidebar('git'),
     },
     // Git
     {

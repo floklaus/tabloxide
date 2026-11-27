@@ -215,14 +215,87 @@ describe('menu bar', () => {
   test('a command that is not available is disabled', async () => {
     const user = renderShell()
 
+    const menu = await openMenu(user, 'Git')
+
+    expect(
+      within(menu).getByRole('menuitem', { name: /Push/ }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(
+      within(menu).getByRole('menuitem', { name: /Clone repository/ }),
+    ).not.toHaveAttribute('aria-disabled')
+  })
+
+  test('the Connections menu has one section for the database, for AI, and for Git', async () => {
+    const user = renderShell()
+
     const menu = await openMenu(user, 'Connections')
 
     expect(
-      within(menu).getByRole('menuitem', { name: /Edit connection/ }),
-    ).toHaveAttribute('aria-disabled', 'true')
+      within(menu)
+        .getAllByRole('presentation')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Database', 'AI', 'Git'])
     expect(
-      within(menu).getByRole('menuitem', { name: /New connection/ }),
-    ).not.toHaveAttribute('aria-disabled')
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Manage connections…',
+      'API key and model…',
+      'Show the Git view',
+    ])
+  })
+
+  test('Connections › Manage connections shows the Connections view', async () => {
+    const user = renderShell()
+    act(() => useShellStore.getState().showSidebar('files'))
+
+    const menu = await openMenu(user, 'Connections')
+    await user.click(
+      within(menu).getByRole('menuitem', { name: /Manage connections/ }),
+    )
+
+    expect(useShellStore.getState().sidebarView).toBe('connections')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  test('Connections › API key and model opens the preferences on the tab "AI assistant"', async () => {
+    const user = renderShell()
+
+    const menu = await openMenu(user, 'Connections')
+    await user.click(within(menu).getByRole('menuitem', { name: /API key/ }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Preferences' })
+    expect(
+      within(dialog).getByRole('tab', { name: 'AI assistant' }),
+    ).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('Connections › Show the Git view shows the Git view', async () => {
+    const user = renderShell()
+
+    const menu = await openMenu(user, 'Connections')
+    await user.click(
+      within(menu).getByRole('menuitem', { name: /Show the Git view/ }),
+    )
+
+    expect(useShellStore.getState().sidebarView).toBe('git')
+  })
+
+  test('File › Preferences opens the first tab, also after a menu opened a different tab', async () => {
+    const user = renderShell()
+    act(() => useShellStore.getState().openPreferences('assistant'))
+    act(() => useShellStore.getState().closeDialog())
+
+    const menu = await openMenu(user, 'File')
+    await user.click(
+      within(menu).getByRole('menuitem', { name: /Preferences/ }),
+    )
+
+    const dialog = await screen.findByRole('dialog', { name: 'Preferences' })
+    expect(
+      within(dialog).getByRole('tab', { name: 'Appearance' }),
+    ).toHaveAttribute('aria-selected', 'true')
   })
 
   test('File › Preferences opens the preferences dialog', async () => {
