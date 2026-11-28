@@ -1,6 +1,6 @@
 # Side views
 
-The tool strip on the left selects the side view: Files, Connections, Schema, Git, History, or Sessions. All side views have the same parts, the same keys, and the same states. When you know one view, you know all views.
+The tool strip on the left selects the side view: Files, Schema, Git, History, or Sessions. All side views have the same parts, the same keys, and the same states. When you know one view, you know all views.
 
 ## 1. Parts of a view
 
@@ -22,11 +22,11 @@ A status mark comes before the label of a row. Each state has a colour and a sha
 | Triangle | Warning | Old data, the session waits for you |
 | Diamond | Error | Failed, conflict |
 
-The Connections view shows the mark of the database engine before the name of a connection, for example the mark of PostgreSQL. A connection without a test shows only this mark. After a test, a small status mark is at the corner of the engine mark. An engine without a mark shows a database icon.
+The database connections are not a side view. **Connections › Manage connections…** opens them in a dialog. Refer to section 6.
 
 ## 2. Detail in a preview tab
 
-The detail of a row opens in a tab of the editor area. Examples are the structure of a table, the settings of a connection, a commit, and a history entry.
+The detail of a row opens in a tab of the editor area. Examples are the structure of a table, a commit, and a history entry.
 
 - A click or **Space** shows the detail in the preview tab. The title of a preview tab is in italics. The focus stays in the view. The next selection replaces the preview tab.
 - A double click or **Enter** keeps the tab open. An edit in the tab also keeps it.
@@ -46,7 +46,7 @@ You can do each task of a view with the keyboard. The keys are the same in each 
 | **Right**, **Left** | In a tree: open or close a node. **Right** on an open node moves to its first child. **Left** on a closed node moves to its parent. |
 | **Space** | Show the detail in the preview tab. In the Git changes, Space stages or unstages the file. |
 | **Enter** | Do the primary action of the row: open the table, the file, or the diff, connect, switch to the branch, or open the session. |
-| **Ctrl+Enter** | Do the second action of the row: query the first 100 rows, test the connection, run the history entry again, or show the session in the assistant panel. |
+| **Ctrl+Enter** | Do the second action of the row: query the first 100 rows, run the history entry again, or show the session in the assistant panel. |
 | **F2** | Rename or edit the row. Views without rename ignore F2. |
 | **Delete** | Delete or discard the row. A confirmation names the object first. Views without delete ignore the key. |
 | **F5** | Read the data of the view again. |
@@ -73,10 +73,32 @@ Each view shows one of these states in its body. The header and the filter stay 
 | View | Rows | Space or click | Enter | Ctrl+Enter | F2 | Delete |
 |---|---|---|---|---|---|---|
 | Files | Folders and files of the workspace, as a tree | Opens a folder or a file | Opens a folder or a file | — | — | — |
-| Connections | Connections in groups by environment | Shows the connection | Connects the tab | Tests the connection | Edits the connection | Deletes the connection |
 | Schema | Schemas, tables, and columns, as a tree | Shows the table | Opens the table in a tab that stays | Queries the first 100 rows | — | — |
 | Git | Changes, commits, or branches | Stages or unstages a change, shows a commit, or selects a branch | Opens the diff or the commit, or switches to the branch | Commits the staged changes | Renames a branch | Discards a change, or deletes a branch |
 | History | Statements that ran, in groups by day | Shows the entry | Opens the statement in a new tab | Runs the statement again | — | — |
 | Sessions | Assistant sessions, the newest first | Opens the session in its tab | Opens the session in its tab | Shows the session in the assistant panel | — | — |
 
 The Files view filters only the folders that loaded. Open a folder to include its files in the filter. The Files view has no F2 and no Delete: Tabloxide does not rename or delete files.
+
+## 6. Database connections
+
+The database connections are in a dialog, not in a side view. To open the dialog, select **Connections › Manage connections…**, or **Manage connections…** in the connection menu of the title bar.
+
+The list at the left side shows the connections in groups by environment, production first. Each connection shows the mark of its database engine, its server or file, and the state of its last test. The mark **This tab** shows the connection of the current tab.
+
+The right side shows the form of the selected connection.
+
+| Action | Function |
+| --- | --- |
+| Use in the current tab | Sets the connection of the current tab, connects, and closes the dialog. |
+| Test | Tests the stored connection. The list shows the state, and a failure shows its cause above the form. |
+| Test connection (in the form) | Tests the values of the form before you store them. |
+| Duplicate | Makes a copy of the connection. |
+| Disconnect the current tab | Closes the session of the current tab. Only the connection of the current tab has this action. |
+| Read the schema again | Reads the schema of the connection of the current tab again. The key is **F5**. |
+| Delete | Deletes the connection and its stored password. Tabloxide asks first. |
+| Save | Stores the changes of the form and closes the dialog. |
+| Add a connection | Shows the form for a new connection. After the save, the new connection shows in the list. |
+| Test all connections | Tests each connection of the workspace. |
+
+To change the environment of a connection, select it in the field **Environment** of the form.

@@ -11,6 +11,7 @@ import { resetCatalogs } from '../completion/catalogCache'
 import { useGitStore } from '../git/gitStore'
 import { usePlanStore } from '../plan/planStore'
 import { AiConnectionsDialog } from '../aiConnections/AiConnectionsDialog'
+import { ConnectionsDialog } from '../connections/ConnectionsDialog'
 import { PreferencesDialog } from '../preferences/PreferencesDialog'
 import { usePreferencesStore } from '../preferences/preferencesStore'
 import { QueryEditor } from '../query/QueryEditor'
@@ -27,7 +28,6 @@ import { CloneDialog } from '../workspace/CloneDialog'
 import { startWorkspaceWatch } from '../workspace/watch'
 import { useWorkspaceStore } from '../workspace/workspaceStore'
 import { buildCommands } from './commands'
-import { ConnectionEditor } from './ConnectionEditor'
 import { Icon, Logo } from './icons'
 import { LayoutEditor } from './layout/LayoutEditor'
 import { MenuBar } from './menu/MenuBar'
@@ -87,6 +87,7 @@ function Dialogs() {
       {dialog === 'palette' && <CommandPalette />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {dialog === 'layout' && <LayoutEditor onClose={close} />}
+      {dialog === 'connections' && <ConnectionsDialog onClose={close} />}
       {dialog === 'ai-connections' && (
         <AiConnectionsDialog
           onClose={close}
@@ -95,7 +96,6 @@ function Dialogs() {
           }
         />
       )}
-      <ConnectionEditor />
     </>
   )
 }

@@ -6,7 +6,6 @@ import { commands } from '../bindings'
 import { makeProfile, makeWorkspace } from '../test/fixtures'
 import { useWorkspaceStore } from '../workspace/workspaceStore'
 import { ConnectionForm } from './ConnectionForm'
-import { ConnectionItem } from './ConnectionItem'
 import { toDraft, toProfile, withEngine } from './formModel'
 
 vi.mock('../bindings', async () =>
@@ -170,27 +169,5 @@ describe('ConnectionForm for DuckDB', () => {
     await user.click(screen.getByRole('button', { name: 'Select file…' }))
 
     expect(await screen.findByDisplayValue('/other/place.duckdb')).toBeVisible()
-  })
-})
-
-describe('ConnectionItem for DuckDB', () => {
-  test('shows the engine and the file in place of the server', () => {
-    const noop = vi.fn()
-    render(
-      <ul>
-        <ConnectionItem
-          profile={DUCKDB_PROFILE}
-          testState={undefined}
-          onTest={noop}
-          onEdit={noop}
-          onDuplicate={noop}
-          onDelete={noop}
-        />
-      </ul>,
-    )
-
-    expect(
-      screen.getByText('DuckDB: data/analytics.duckdb'),
-    ).toBeInTheDocument()
   })
 })

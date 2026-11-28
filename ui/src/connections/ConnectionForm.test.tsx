@@ -145,10 +145,10 @@ describe('ConnectionForm', () => {
     expect(screen.getByText('connection refused')).toBeInTheDocument()
   })
 
-  test('closes without a save when the user presses Escape', async () => {
+  test('"Cancel" closes without a save', async () => {
     const { user, onClose } = renderForm()
 
-    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(onClose).toHaveBeenCalledOnce()
     expect(commands.connectionSave).not.toHaveBeenCalled()

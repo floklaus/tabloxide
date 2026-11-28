@@ -375,7 +375,7 @@ export function SchemaTree() {
           text="The tab has no connection. Select a connection for the tab. The schema of that connection shows here."
           action={{
             label: 'Select a connection',
-            run: () => useShellStore.getState().showSidebar('connections'),
+            run: () => useShellStore.getState().openDialog('connections'),
           }}
         />
       )

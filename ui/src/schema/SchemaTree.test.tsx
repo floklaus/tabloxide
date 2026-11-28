@@ -427,7 +427,7 @@ describe('SchemaTree', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Select a connection' }),
     )
-    expect(useShellStore.getState().sidebarView).toBe('connections')
+    expect(useShellStore.getState().dialog).toBe('connections')
   })
 
   test('the error of a failed read has Try again, and the header stays', async () => {

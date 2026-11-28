@@ -3,7 +3,6 @@ import { useShellStore, type SidebarView } from './shellStore'
 
 const VIEWS: { id: SidebarView; label: string; icon: IconName }[] = [
   { id: 'files', label: 'Files', icon: 'files' },
-  { id: 'connections', label: 'Connections', icon: 'connections' },
   { id: 'schema', label: 'Schema', icon: 'schema' },
   { id: 'git', label: 'Git', icon: 'git' },
   { id: 'history', label: 'History', icon: 'history' },

@@ -1,5 +1,4 @@
 import { SessionsPanel } from '../assistant/SessionsPanel'
-import { ConnectionList } from '../connections/ConnectionList'
 import { FileTree } from '../files/FileTree'
 import { GitPanel } from '../git/GitPanel'
 import { HistoryPanel } from '../history/HistoryPanel'
@@ -9,7 +8,6 @@ import { useShellStore } from './shellStore'
 
 const LABELS = {
   files: 'Files',
-  connections: 'Connections',
   schema: 'Schema',
   git: 'Git',
   history: 'History',
@@ -26,7 +24,6 @@ export function Sidebar() {
       data-area="side"
     >
       {view === 'files' && <FileTree />}
-      {view === 'connections' && <ConnectionList />}
       {view === 'schema' && <SchemaTree />}
       {view === 'git' && <GitPanel />}
       {view === 'sessions' && <SessionsPanel />}

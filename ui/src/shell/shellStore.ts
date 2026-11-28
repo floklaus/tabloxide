@@ -13,8 +13,15 @@ import {
 
 export type { Panels, ResultsPosition } from './layout/layoutModel'
 
-export type SidebarView =
-  'files' | 'connections' | 'schema' | 'git' | 'history' | 'sessions'
+export type SidebarView = 'files' | 'schema' | 'git' | 'history' | 'sessions'
+
+const SIDEBAR_VIEWS: readonly SidebarView[] = [
+  'files',
+  'schema',
+  'git',
+  'history',
+  'sessions',
+]
 
 /** The size of the controls and the space around them. */
 export type Density = 'comfortable' | 'compact'
@@ -26,12 +33,16 @@ export type Dialog =
   | 'shortcuts'
   | 'layout'
   | 'ai-connections'
+  | 'connections'
 
 /** The tabs of the Preferences dialog. */
 export type PreferencesTab =
   'appearance' | 'editor' | 'confirm' | 'assistant' | 'connectors' | 'updates'
 
-/** The connection that the connection form edits. */
+/**
+ * The connection that the dialog "Database connections" shows. A new connection
+ * is not in the workspace yet.
+ */
 export type ConnectionEditing = { profile: ConnectionProfile; isNew: boolean }
 
 export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const
@@ -165,7 +176,10 @@ function load(): Persisted {
     return {
       ...DEFAULTS,
       ...settings,
-      sidebarView: stored.sidebarView ?? DEFAULTS.sidebarView,
+      // An earlier version had a sidebar view for the connections.
+      sidebarView: SIDEBAR_VIEWS.includes(stored.sidebarView as SidebarView)
+        ? (stored.sidebarView as SidebarView)
+        : DEFAULTS.sidebarView,
       density: stored.density === 'compact' ? 'compact' : 'comfortable',
       customLayouts,
       layoutId: isKnown ? layoutId : null,
@@ -293,11 +307,24 @@ export const useShellStore = create<ShellState>((set, get) => {
       change({ zoom: 1 })
       applyZoom(1)
     },
-    openDialog: (dialog) => set({ dialog, preferencesTab: null }),
+    openDialog: (dialog) =>
+      set({ dialog, preferencesTab: null, connectionEditing: null }),
     openPreferences: (tab) =>
-      set({ dialog: 'preferences', preferencesTab: tab }),
-    closeDialog: () => set({ dialog: null, preferencesTab: null }),
-    editConnection: (connectionEditing) => set({ connectionEditing }),
+      set({
+        dialog: 'preferences',
+        preferencesTab: tab,
+        connectionEditing: null,
+      }),
+    closeDialog: () =>
+      set({ dialog: null, preferencesTab: null, connectionEditing: null }),
+    // The connection shows in the dialog "Database connections". `null` selects
+    // no connection, and the dialog stays as it is.
+    editConnection: (connectionEditing) =>
+      set(
+        connectionEditing
+          ? { connectionEditing, dialog: 'connections', preferencesTab: null }
+          : { connectionEditing: null },
+      ),
     setCursor: (cursor) => set({ cursor }),
   }
 })

@@ -173,22 +173,14 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'connections',
-    shell: layout('connections', { results: false }),
+    shell: layout('files', { results: false }),
     drive: async (page) => {
-      for (const name of [
-        'Orders archive',
-        'Local shop',
-        'Staging shop',
-        'Live shop',
-      ]) {
-        const row = page
-          .getByRole('option', { name: new RegExp(`^${name},`) })
-          .first()
-        await row.click()
-        await row.press('Control+Enter')
-      }
-      // A click on the empty part of the detail tab hides the row actions.
-      await page.mouse.click(1000, 800)
+      await store(page, `s.shell.getState().openDialog('connections')`)
+      await page.getByRole('button', { name: 'Test all connections' }).click()
+      await page
+        .getByText(/^Connected/)
+        .first()
+        .waitFor()
     },
   },
   {

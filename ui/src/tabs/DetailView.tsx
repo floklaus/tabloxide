@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { ConnectionDetail } from '../connections/ConnectionDetail'
 import { CommitDetail } from '../git/CommitDetail'
 import { ConflictView } from '../git/ConflictView'
 import { DiffView } from '../git/DiffView'
@@ -28,12 +27,6 @@ export function DetailView({ detail }: { detail: Detail }) {
   switch (detail.kind) {
     case 'table':
       return <TableDetailTab schema={detail.schema} name={detail.name} />
-    case 'connection':
-      return (
-        <div className="detail-tab">
-          <ConnectionDetail id={detail.id} />
-        </div>
-      )
     case 'history':
       return (
         <div className="detail-tab">

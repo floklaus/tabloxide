@@ -18,7 +18,6 @@ import {
   type ConnectionDraft,
   type ConnectionProfile,
 } from './formModel'
-import { Modal } from './Modal'
 import { ConnectorDownloadDialog } from '../engines/ConnectorDownloadDialog'
 import { findEngine, useEngineStore } from '../engines/engineStore'
 import { InstallFromFile } from '../engines/InstallFromFile'
@@ -29,13 +28,21 @@ import { TestResult } from './TestResult'
 type ConnectionFormProps = {
   profile: ConnectionProfile
   isNew: boolean
+  /** The user selected "Cancel", or the form stored the connection. */
   onClose: () => void
+  /** With this function, a stored connection goes here and `onClose` does not run. */
+  onSaved?: (profile: ConnectionProfile) => void
 }
 
+/**
+ * The form of one database connection. It is a part of the dialog "Database
+ * connections", not a dialog of its own.
+ */
 export function ConnectionForm({
   profile,
   isNew,
   onClose,
+  onSaved,
 }: ConnectionFormProps) {
   const save = useConnectionStore((state) => state.save)
   const [draft, setDraft] = useState<ConnectionDraft>(() => toDraft(profile))
@@ -91,7 +98,8 @@ export function ConnectionForm({
     const error = await save(next, passwordOrNull)
     setIsBusy(false)
     if (!error) {
-      onClose()
+      if (onSaved) onSaved(next)
+      else onClose()
       return
     }
     setIssues(error.issues)
@@ -143,12 +151,10 @@ export function ConnectionForm({
   )
 
   return (
-    <Modal
-      title={isNew ? 'New connection' : 'Edit connection'}
-      onClose={onClose}
-    >
+    <>
       <form
         className="form"
+        aria-label={isNew ? 'New connection' : `Connection ${profile.name}`}
         onSubmit={(event) => void handleSubmit(event)}
         noValidate
       >
@@ -418,6 +424,6 @@ export function ConnectionForm({
           onClose={() => setIsInstallingFile(false)}
         />
       )}
-    </Modal>
+    </>
   )
 }

@@ -246,7 +246,7 @@ describe('menu bar', () => {
     ])
   })
 
-  test('Connections › Manage connections shows the Connections view', async () => {
+  test('Connections › Manage connections opens the database connections', async () => {
     const user = renderShell()
     act(() => useShellStore.getState().showSidebar('files'))
 
@@ -255,8 +255,15 @@ describe('menu bar', () => {
       within(menu).getByRole('menuitem', { name: /Manage connections/ }),
     )
 
-    expect(useShellStore.getState().sidebarView).toBe('connections')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(
+      await screen.findByRole('dialog', { name: 'Database connections' }),
+    ).toBeInTheDocument()
+    // The left tool strip has no button for the connections now.
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Left tool strip' }),
+      ).queryByRole('button', { name: 'Connections' }),
+    ).toBeNull()
   })
 
   test('Connections › Manage AI connections opens the AI connections, and their path opens the preferences on the tab "AI assistant"', async () => {

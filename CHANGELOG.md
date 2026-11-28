@@ -41,16 +41,20 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The tab **AI assistant** of the preferences shows the default connection and opens the AI connections. It does not have the model list and the key field now.
 - A request to an earlier model does not send a setting that the model refuses. Thus each model of the list can answer.
 
-### Marks of the connections
+### Database connections
 
-- The Connections view shows the mark of the database engine before each connection: PostgreSQL, DuckDB, or MongoDB. Before, it showed a ring for a connection without a test. After a test, a small status mark is at the corner of the engine mark.
+- **Connections › Manage connections…** opens the database connections in a dialog. The dialog has the same form as the AI connections: the list at the left side and the selected connection at the right side.
+- The list shows the connections in groups by environment. Each connection has the mark of its database engine (PostgreSQL, DuckDB, or MongoDB), its server or file, and the state of its last test. The mark **This tab** shows the connection of the current tab.
+- The right side shows the form of the connection with its actions: **Use in the current tab**, **Test**, **Duplicate**, and **Delete**. The connection of the current tab also has **Disconnect the current tab** and **Read the schema again**.
+- **Add a connection** shows the form for a new connection in the dialog. **Test all connections** tests each connection.
+- The left tool strip does not have the button **Connections** now. The side view and the detail tab of a connection do not exist now.
 - The AI connections show the mark of the AI service before each connection.
 
 ### Connections menu
 
 - The **Connections** menu has three sections: **Database**, **AI**, and **Git**. Each section has one item, and the item opens the screen of its section.
-- **Manage connections…** shows the Connections view. **Manage AI connections…** opens the AI connections. **Show the Git view** shows the Git view.
-- The menu does not list the actions of one connection now. The menu of a connection in the Connections view has them. Its new actions are **Disconnect the current tab**, **Read the schema again**, and **Set environment**.
+- **Manage connections…** opens the database connections. **Manage AI connections…** opens the AI connections. **Show the Git view** shows the Git view.
+- The menu does not list the actions of one connection now. The dialog of the database connections has them.
 - The command palette has each command as before, and the shortcuts did not change.
 
 ### Run time and cancel

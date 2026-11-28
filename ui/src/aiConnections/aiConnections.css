@@ -33,6 +33,25 @@
   list-style: none;
 }
 
+/* The dialog "Database connections" uses the same parts. Its list has one group
+   for each environment, and its detail has a row of actions above the form. */
+.ai__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ai__group-head {
+  margin: 0;
+}
+
+.connection-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .ai__item,
 .ai__add {
   width: 100%;

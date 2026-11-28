@@ -342,7 +342,8 @@ export function buildCommands(): Command[] {
       run: () => {
         const profile = activeConnection()
         if (!profile) return
-        shell().showSidebar('connections')
+        // The dialog shows the result of the test.
+        shell().editConnection({ profile, isNew: false })
         void useConnectionStore.getState().test(profile)
       },
     },
@@ -351,7 +352,7 @@ export function buildCommands(): Command[] {
       label: 'Manage connections…',
       group: 'Connections',
       isEnabled: always,
-      run: () => shell().showSidebar('connections'),
+      run: () => shell().openDialog('connections'),
     },
     {
       id: 'connections.ai',

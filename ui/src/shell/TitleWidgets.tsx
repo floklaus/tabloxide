@@ -114,7 +114,7 @@ export function ConnectionWidget() {
             run: () => switchConnection(null),
           },
           action('New connection…', () => void newConnection(), 'Ctrl+Shift+N'),
-          action('Manage connections…', () => shell.showSidebar('connections')),
+          action('Manage connections…', () => shell.openDialog('connections')),
         ])
       }}
     >

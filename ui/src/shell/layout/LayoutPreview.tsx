@@ -19,7 +19,7 @@ const PANEL_NAMES: Record<MovablePanel, string> = {
 }
 
 const PANEL_TEXT: Record<MovablePanel, string> = {
-  sidebar: 'Files, Connections, Schema, Git, History',
+  sidebar: 'Files, Schema, Git, History',
   results: 'Results, History, Table, Plan, Diff',
   assistant: 'Requests to the AI assistant',
 }
