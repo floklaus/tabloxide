@@ -56,6 +56,20 @@ sample of documents. Thus a collection can have more fields. A plan from \
 explain(\"queryPlanner\") has estimates only. A plan from explain(\"executionStats\") \
 has measured times.";
 
+/// The guide of Cypher. The structure text of a graph database has the node labels
+/// in the schema `nodes` and the relationship types in the schema `relationships`.
+const CYPHER_GUIDE: &str = "Query language: Cypher, the language of {engine}, not SQL. \
+Put each statement in a code block with the tag `cypher`. End each statement with a \
+semicolon when a block has more than one. In the schema, an object `nodes.<name>` is a \
+node label, and an object `relationships.<name>` is a relationship type. Their fields \
+are properties. A line `pattern` of a relationship type gives the labels at its start \
+and its end. The properties come from a sample of the graph. Thus a label or a type can \
+have more properties. Put a name with a space or a special character in backticks. Give \
+a statement that returns nodes or relationships a LIMIT. A statement with DELETE, SET, \
+or REMOVE needs a WHERE or properties in its pattern, else it changes each match. A plan \
+from EXPLAIN has estimates only. A plan from PROFILE has measured values, and PROFILE \
+runs the statement.";
+
 /// The guide of a language that the application does not know.
 const GENERAL_GUIDE: &str = "Query language: the language of {engine}. Tabloxide has no \
 guide for this language. Write a statement only when you know the syntax of {engine}, \
@@ -245,6 +259,7 @@ pub fn language_guide(language: QueryLanguage, engine: &str) -> String {
         }
         QueryLanguage::Sql => SQL_GUIDE.replace("{engine}", engine),
         QueryLanguage::MongodbShell => MONGODB_GUIDE.to_owned(),
+        QueryLanguage::Cypher => CYPHER_GUIDE.replace("{engine}", engine),
         QueryLanguage::Unknown => GENERAL_GUIDE.replace("{engine}", engine),
     }
 }
@@ -569,6 +584,17 @@ mod tests {
         assert!(other.contains("Tabloxide has no guide"));
         assert!(other.contains("syntax of Neo4j"));
         assert!(other.contains("the tag `text`"));
+    }
+
+    #[test]
+    fn the_guide_of_cypher_names_the_words_of_a_graph() {
+        let cypher = language_guide(QueryLanguage::Cypher, "Neo4j");
+
+        assert!(cypher.starts_with("Query language: Cypher, the language of Neo4j, not SQL."));
+        assert!(cypher.contains("the tag `cypher`"));
+        assert!(cypher.contains("`nodes.<name>` is a node label"));
+        assert!(cypher.contains("`relationships.<name>` is a relationship type"));
+        assert!(cypher.contains("PROFILE runs the statement"));
     }
 
     #[test]

@@ -37,6 +37,8 @@ pub struct SchemaContext {
 fn kind_word(kind: RelationKind, language: QueryLanguage) -> &'static str {
     match kind {
         RelationKind::Table if language == QueryLanguage::MongodbShell => "collection",
+        // A node label or a relationship type. The schema name tells which one.
+        RelationKind::Table if language == QueryLanguage::Cypher => "graph object",
         RelationKind::Table => "table",
         RelationKind::View => "view",
         RelationKind::MaterializedView => "materialized view",
@@ -138,10 +140,10 @@ impl SchemaContext {
     /// columns for SQL, collections and fields for MongoDB.
     #[must_use]
     pub fn render(&self, language: QueryLanguage) -> String {
-        let missing = if language == QueryLanguage::MongodbShell {
-            " (fields not included)\n"
-        } else {
-            " (columns not included)\n"
+        let missing = match language {
+            QueryLanguage::MongodbShell => " (fields not included)\n",
+            QueryLanguage::Cypher => " (properties not included)\n",
+            _ => " (columns not included)\n",
         };
         let mut out = String::new();
         for schema in &self.schemas {

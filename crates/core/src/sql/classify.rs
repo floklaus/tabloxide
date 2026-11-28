@@ -73,6 +73,8 @@ pub enum Risk {
     WriteFile,
     /// `INSTALL` and `LOAD` add program code to the database engine.
     LoadExtension,
+    /// `LOAD CSV` of Cypher reads a file or a URL from the database server.
+    LoadFile,
     /// A MongoDB `$out` or `$merge` stage replaces or changes the documents of a collection.
     Overwrite,
     /// The application does not know the statement, so it cannot check it.

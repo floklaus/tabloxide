@@ -4,6 +4,7 @@
 mod adapter;
 mod connection;
 pub mod csv;
+pub mod cypher;
 mod error;
 mod language;
 pub mod mongo;

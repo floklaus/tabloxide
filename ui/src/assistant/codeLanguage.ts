@@ -7,10 +7,15 @@ import { useWorkspaceStore } from '../workspace/workspaceStore'
 const TAGS: Partial<Record<QueryLanguage, string[]>> = {
   sql: ['sql', 'postgresql', 'postgres', 'pgsql', 'plpgsql', 'duckdb'],
   'mongodb-shell': ['mongodb', 'mongo', 'mongosh', 'javascript', 'js'],
+  cypher: ['cypher', 'neo4j', 'opencypher'],
 }
 
 /** The languages for which the AI has a guide. */
-export const KNOWN_LANGUAGES: QueryLanguage[] = ['sql', 'mongodb-shell']
+export const KNOWN_LANGUAGES: QueryLanguage[] = [
+  'sql',
+  'mongodb-shell',
+  'cypher',
+]
 
 /**
  * `true` if a code block with `tag` is in `language`. A block without a tag fits,

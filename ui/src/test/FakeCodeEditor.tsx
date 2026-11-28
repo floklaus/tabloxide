@@ -95,7 +95,11 @@ export function CodeEditor(props: CodeEditorProps) {
     <textarea
       ref={inputRef}
       aria-label={
-        props.language === 'mongodb-shell' ? 'MongoDB statements' : 'SQL'
+        props.language === 'mongodb-shell'
+          ? 'MongoDB statements'
+          : props.language === 'cypher'
+            ? 'Cypher'
+            : 'SQL'
       }
       value={value}
       onChange={(event) => onChange(event.target.value)}

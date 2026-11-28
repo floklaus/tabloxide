@@ -60,6 +60,9 @@ export async function writeStarterQuery(relation: Relation): Promise<void> {
   if (session) openStarterQuery(relation, session)
 }
 
+/** The schema of a graph connector that has the relationship types. */
+const CYPHER_RELATIONSHIPS = 'relationships'
+
 /** An SQL identifier in double quotes. A quote in the name doubles. */
 function quoteIdentifier(name: string): string {
   return `"${name.replace(/"/g, '""')}"`
@@ -72,6 +75,14 @@ export function firstRowsStatement(
 ): string {
   if (language === 'mongodb-shell') {
     return `db.getSiblingDB(${JSON.stringify(schema)}).getCollection(${JSON.stringify(name)}).find().limit(100)`
+  }
+  if (language === 'cypher') {
+    // A graph connector has the node labels in one schema and the relationship
+    // types in a second one.
+    const quoted = `\`${name.replace(/`/g, '``')}\``
+    return schema === CYPHER_RELATIONSHIPS
+      ? `MATCH (a)-[r:${quoted}]->(b) RETURN a, r, b LIMIT 100;`
+      : `MATCH (n:${quoted}) RETURN n LIMIT 100;`
   }
   return `select * from ${quoteIdentifier(schema)}.${quoteIdentifier(name)} limit 100;`
 }

@@ -69,6 +69,18 @@ describe('CodeEditor', () => {
     )
   })
 
+  test('has the syntax of Cypher for a graph database', () => {
+    const { update, container } = setup({ value: 'MATCH (n:Person) RETURN n' })
+
+    update({ language: 'cypher' })
+
+    expect(container.querySelector('.cm-content')).toHaveAttribute(
+      'aria-label',
+      'Cypher',
+    )
+    expect(container.querySelector('.tok-keyword')?.textContent).toBe('MATCH')
+  })
+
   test('shows the text with line numbers and SQL highlighting', () => {
     const { view, container } = setup()
 

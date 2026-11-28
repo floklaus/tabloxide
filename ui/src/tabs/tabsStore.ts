@@ -1,6 +1,8 @@
 import { save } from '@tauri-apps/plugin-dialog'
 import { create } from 'zustand'
 import { commands, type UiState_Serialize } from '../bindings'
+import { queryFileType, saveFilters } from '../editor/queryFiles'
+import { connectionLanguage } from '../engines/engineStore'
 import { toMessage } from '../lib/errors'
 
 export type Tab = {
@@ -212,9 +214,11 @@ export const useTabsStore = create<TabsState>((set, get) => {
     })
 
   const saveAs = async (tab: Tab): Promise<string | null> => {
+    // The file type follows the language of the connection of the tab.
+    const language = connectionLanguage(tab.connectionId)
     const selected = await save({
-      defaultPath: `${tab.title}.sql`,
-      filters: [{ name: 'SQL', extensions: ['sql'] }],
+      defaultPath: `${tab.title}.${queryFileType(language).extension}`,
+      filters: saveFilters(language),
     })
     if (!selected) return null
     const relative = await commands.fileRelativePath(selected)

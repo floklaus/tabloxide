@@ -176,6 +176,26 @@ function markResultClosed(tab: Tab | undefined): void {
   }
 }
 
+/** The tag of the code block of a statement in a plan request. */
+const PLAN_BLOCK_TAG: Partial<Record<QueryLanguage, string>> = {
+  sql: 'sql',
+  'mongodb-shell': 'mongodb',
+  cypher: 'cypher',
+}
+
+/** The line before a measured plan, with the command of the language. */
+const MEASURED_PLAN_SOURCE: Record<QueryLanguage, string> = {
+  sql: 'Plan from EXPLAIN ANALYZE (measured times):',
+  'mongodb-shell': 'Plan from explain("executionStats") (measured times):',
+  cypher: 'Plan from PROFILE (measured values):',
+  unknown: 'Plan from EXPLAIN ANALYZE (measured times):',
+}
+
+/** The line before a plan with estimates, where it is not that of SQL. */
+const ESTIMATE_PLAN_SOURCE: Partial<Record<QueryLanguage, string>> = {
+  'mongodb-shell': 'Plan from explain("queryPlanner") (estimates only):',
+}
+
 /** Makes the request text for the analysis of a plan. */
 export function planRequest(
   statement: string,
@@ -184,19 +204,14 @@ export function planRequest(
   isTruncated: boolean,
   language: QueryLanguage = 'sql',
 ): string {
-  const isMongo = language === 'mongodb-shell'
-  const source = isMongo
-    ? isAnalyzed
-      ? 'Plan from explain("executionStats") (measured times):'
-      : 'Plan from explain("queryPlanner") (estimates only):'
-    : isAnalyzed
-      ? 'Plan from EXPLAIN ANALYZE (measured times):'
-      : 'Plan from EXPLAIN (estimates only):'
+  const source = isAnalyzed
+    ? MEASURED_PLAN_SOURCE[language]
+    : (ESTIMATE_PLAN_SOURCE[language] ?? 'Plan from EXPLAIN (estimates only):')
   const lines = [
     'Analyze the execution plan of this statement. Suggest improvements.',
     '',
     'Statement:',
-    isMongo ? '```mongodb' : language === 'sql' ? '```sql' : '```text',
+    `\`\`\`${PLAN_BLOCK_TAG[language] ?? 'text'}`,
     statement,
     '```',
     '',

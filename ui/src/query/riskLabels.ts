@@ -11,6 +11,7 @@ const SQL_LABELS: Record<Risk, string> = {
   'update-without-where': 'UPDATE without WHERE changes all rows',
   'write-file': 'The statement writes files on the disk',
   'load-extension': 'The statement adds program code to the database engine',
+  'load-file': 'The statement reads a file or a URL from the database server',
   overwrite: 'The statement replaces or changes the documents of a collection',
   unchecked: 'The application cannot check this statement',
 }
@@ -25,10 +26,27 @@ const MONGODB_LABELS: Partial<Record<Risk, string>> = {
     'The statement changes all documents of the collection',
 }
 
+/** The words of Cypher, where they are different from SQL. */
+const CYPHER_LABELS: Partial<Record<Risk, string>> = {
+  drop: 'DROP removes an index, a constraint, a database, a user, or a role',
+  alter: 'The command changes a database, a user, a role, or the server',
+  'delete-without-where':
+    'DELETE without a condition deletes each node or relationship that the pattern matches',
+  'update-without-where':
+    'SET or REMOVE without a condition changes each node or relationship that the pattern matches',
+  overwrite: 'CREATE OR REPLACE removes the object that has this name',
+  unchecked:
+    'The application does not know what this procedure does, so it cannot check the statement',
+}
+
+const LANGUAGE_LABELS: Partial<
+  Record<QueryLanguage, Partial<Record<Risk, string>>>
+> = {
+  'mongodb-shell': MONGODB_LABELS,
+  cypher: CYPHER_LABELS,
+}
+
 /** The text of a risk for the user, in the words of the query language. */
 export function riskLabel(risk: Risk, language: QueryLanguage): string {
-  return (
-    (language === 'mongodb-shell' ? MONGODB_LABELS[risk] : undefined) ??
-    SQL_LABELS[risk]
-  )
+  return LANGUAGE_LABELS[language]?.[risk] ?? SQL_LABELS[risk]
 }

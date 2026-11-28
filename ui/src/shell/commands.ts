@@ -6,6 +6,7 @@ import { explainSelection, useInlineChange } from '../assistant/inlineChange'
 import { invalidateCatalog } from '../completion/catalogCache'
 import { useConnectionStore } from '../connections/connectionStore'
 import { activeEditor } from '../editor/editorBridge'
+import { OPEN_FILTERS } from '../editor/queryFiles'
 import { useGitStore } from '../git/gitStore'
 import { toMessage } from '../lib/errors'
 import { usePlanStore } from '../plan/planStore'
@@ -57,7 +58,7 @@ async function openFile(): Promise<void> {
   const selected = await openDialog({
     directory: false,
     multiple: false,
-    filters: [{ name: 'SQL', extensions: ['sql'] }],
+    filters: OPEN_FILTERS,
   })
   if (typeof selected !== 'string') return
   const relative = await backend.fileRelativePath(selected)

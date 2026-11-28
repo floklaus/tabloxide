@@ -17,6 +17,27 @@ describe('planRequest', () => {
     )
   })
 
+  test('a Cypher plan names EXPLAIN and PROFILE', () => {
+    const estimate = planRequest(
+      'MATCH (n) RETURN n',
+      '{}',
+      false,
+      false,
+      'cypher',
+    )
+    const measured = planRequest(
+      'MATCH (n) RETURN n',
+      '{}',
+      true,
+      false,
+      'cypher',
+    )
+
+    expect(estimate).toContain('```cypher\nMATCH (n) RETURN n\n```')
+    expect(estimate).toContain('Plan from EXPLAIN (estimates only):')
+    expect(measured).toContain('Plan from PROFILE (measured values):')
+  })
+
   test('an SQL plan keeps EXPLAIN', () => {
     const text = planRequest('select 1', 'Seq Scan', false, false)
 

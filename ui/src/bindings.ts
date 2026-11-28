@@ -1780,6 +1780,8 @@ export type QueryLanguage = QueryLanguage_Serialize | QueryLanguage_Deserialize;
 export type QueryLanguage_Deserialize = "sql" | 
 /**  The subset of the MongoDB shell syntax in `crate::mongo`. */
 "mongodb-shell" | 
+/**  The language of graph databases such as Neo4j, in `crate::cypher`. */
+"cypher" | 
 /**
  *  A language that this version of the application does not know. Each statement
  *  needs a confirmation, and the history does not record it.
@@ -1790,6 +1792,8 @@ string;
 export type QueryLanguage_Serialize = "sql" | 
 /**  The subset of the MongoDB shell syntax in `crate::mongo`. */
 "mongodb-shell" | 
+/**  The language of graph databases such as Neo4j, in `crate::cypher`. */
+"cypher" | 
 /**
  *  A language that this version of the application does not know. Each statement
  *  needs a confirmation, and the history does not record it.
@@ -1910,6 +1914,8 @@ export type Risk = "drop" | "truncate" | "alter" |
 "write-file" | 
 /**  `INSTALL` and `LOAD` add program code to the database engine. */
 "load-extension" | 
+/**  `LOAD CSV` of Cypher reads a file or a URL from the database server. */
+"load-file" | 
 /**  A MongoDB `$out` or `$merge` stage replaces or changes the documents of a collection. */
 "overwrite" | 
 /**  The application does not know the statement, so it cannot check it. */

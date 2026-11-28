@@ -14,10 +14,12 @@ import {
 } from '@codemirror/commands'
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
 import { PostgreSQL, sql } from '@codemirror/lang-sql'
+import { cypher } from '@codemirror/legacy-modes/mode/cypher'
 import {
   bracketMatching,
   indentOnInput,
   indentUnit,
+  StreamLanguage,
   syntaxHighlighting,
 } from '@codemirror/language'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
@@ -175,6 +177,9 @@ function preferenceExtensions(preferences: EditorPreferences): Extension[] {
   ]
 }
 
+/** The syntax of Cypher. CodeMirror has it as a stream mode, without a parser. */
+const cypherLanguage = StreamLanguage.define(cypher)
+
 /** The syntax and the completion of the query language. Each tab can have its own. */
 const languageCompartment = new Compartment()
 
@@ -198,6 +203,12 @@ function languageExtensions(
         EditorView.contentAttributes.of({ 'aria-label': 'MongoDB statements' }),
         javascript(),
         javascriptLanguage.data.of({ autocomplete }),
+      ]
+    case 'cypher':
+      return [
+        EditorView.contentAttributes.of({ 'aria-label': 'Cypher' }),
+        cypherLanguage,
+        cypherLanguage.data.of({ autocomplete }),
       ]
     default:
       return [EditorView.contentAttributes.of({ 'aria-label': 'Statements' })]

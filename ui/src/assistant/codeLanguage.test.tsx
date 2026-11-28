@@ -62,7 +62,11 @@ describe('the language of a code block', () => {
     expect(fitsLanguage('javascript', 'mongodb-shell')).toBe(true)
     expect(fitsLanguage('sql', 'mongodb-shell')).toBe(false)
     expect(fitsLanguage('', 'mongodb-shell')).toBe(true)
-    expect(fitsLanguage('cypher', 'unknown')).toBe(true)
+    expect(fitsLanguage('cypher', 'cypher')).toBe(true)
+    expect(fitsLanguage('Neo4j', 'cypher')).toBe(true)
+    expect(fitsLanguage('sql', 'cypher')).toBe(false)
+    expect(fitsLanguage('cypher', 'sql')).toBe(false)
+    expect(fitsLanguage('gremlin', 'unknown')).toBe(true)
   })
 
   test('a block of a different language has Copy and no Insert', async () => {
