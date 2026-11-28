@@ -1,5 +1,5 @@
 /**
- * The parts of ECharts that the chart view uses. The application loads this
+ * The parts of ECharts that the chart view and the graph view use. The application loads this
  * module only when the user opens a chart, thus the start is not slower.
  */
 import {
@@ -7,6 +7,7 @@ import {
   BoxplotChart,
   CandlestickChart,
   FunnelChart,
+  GraphChart,
   HeatmapChart,
   LineChart,
   ParallelChart,
@@ -45,6 +46,7 @@ echarts.use([
   HeatmapChart,
   BoxplotChart,
   CandlestickChart,
+  GraphChart,
   GridComponent,
   CalendarComponent,
   ParallelComponent,

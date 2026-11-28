@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { ContextMenu, type ContextMenuState } from '../view/ContextMenu'
+import { graphCellText } from '../views/graph/graphModel'
 import {
   isRightAligned,
   nextSort,
@@ -483,7 +484,10 @@ export function ResultGrid(props: Props) {
                       {value === null ? (
                         <span className="grid__null">NULL</span>
                       ) : (
-                        value
+                        // A node, a relationship, or a path shows as Cypher
+                        // writes it. A copy of the cell keeps its JSON.
+                        (graphCellText(columns[column].type_name, value) ??
+                        value)
                       )}
                     </div>
                   )

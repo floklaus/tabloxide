@@ -43,6 +43,9 @@ export const MONGODB: Engine = 'mongodb'
  */
 export const INFLUXDB: Engine = 'influxdb'
 
+/** The default database and the default user of a new Neo4j connection. */
+const NEO4J_DEFAULTS = { engine: 'neo4j', database: 'neo4j', user: 'neo4j' }
+
 /** `true` if the secret of a connection of the engine is a token, without a user. */
 export function hasToken(engine: Engine): boolean {
   return engine === INFLUXDB
@@ -166,7 +169,15 @@ export function withEngine(
     oldPort === null ||
     draft.port === String(oldPort)
   const port = hasDefaultPort && newPort !== null ? String(newPort) : draft.port
-  return { ...draft, engine, secretKind, port }
+  // Each Neo4j server has the database `neo4j` and the user `neo4j`.
+  const isNeo4j = engine === NEO4J_DEFAULTS.engine
+  const database =
+    isNeo4j && draft.database.trim() === ''
+      ? NEO4J_DEFAULTS.database
+      : draft.database
+  const user =
+    isNeo4j && draft.user.trim() === '' ? NEO4J_DEFAULTS.user : draft.user
+  return { ...draft, engine, secretKind, port, database, user }
 }
 
 /** Adds the parameters of the own fields of the engine. */

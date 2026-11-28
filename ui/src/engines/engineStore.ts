@@ -14,6 +14,7 @@ const KNOWN_LABELS: Record<string, string> = {
   duckdb: 'DuckDB',
   mongodb: 'MongoDB',
   influxdb: 'InfluxDB 3',
+  neo4j: 'Neo4j',
 }
 
 /** The languages of the known engines, for the same cases. */
@@ -22,6 +23,7 @@ const KNOWN_LANGUAGES: Record<string, QueryLanguage_Serialize> = {
   duckdb: 'sql',
   mongodb: 'mongodb-shell',
   influxdb: 'sql',
+  neo4j: 'cypher',
 }
 
 const capabilities = (fileDatabase: boolean, unixSocket: boolean) => ({
@@ -73,6 +75,16 @@ export const DEFAULT_ENGINES: EngineEntry_Serialize[] = [
       displayName: 'InfluxDB 3',
       language: 'sql',
       defaultPort: 8181,
+      capabilities: capabilities(false, false),
+    },
+    source: { type: 'available' },
+  },
+  {
+    info: {
+      engine: 'neo4j',
+      displayName: 'Neo4j',
+      language: 'cypher',
+      defaultPort: 7687,
       capabilities: capabilities(false, false),
     },
     source: { type: 'available' },

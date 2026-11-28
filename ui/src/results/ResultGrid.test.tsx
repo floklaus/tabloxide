@@ -67,6 +67,24 @@ describe('ResultGrid', () => {
     expect(screen.getByText('NULL')).toHaveClass('grid__null')
   })
 
+  test('shows a node as Cypher writes it, and copies its JSON', async () => {
+    const node = JSON.stringify({
+      id: '4:db:0',
+      labels: ['Person'],
+      properties: { name: 'Ann' },
+    })
+    const { user } = renderGrid({
+      columns: [{ name: 'n', type_name: 'NODE', kind: 'json' }],
+      rows: [[node]],
+    })
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+
+    await user.click(screen.getByText('(:Person {name: "Ann"})'))
+    await user.click(screen.getByRole('button', { name: 'Copy cell' }))
+
+    expect(writeText).toHaveBeenLastCalledWith(node)
+  })
+
   test('renders only the rows near the visible area', () => {
     const many: Row[] = Array.from({ length: 5000 }, (_, i) => [String(i), 'x'])
 

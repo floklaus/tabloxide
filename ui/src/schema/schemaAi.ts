@@ -79,8 +79,17 @@ export function firstRowsStatement(
   if (language === 'cypher') {
     // A graph connector has the node labels in one schema and the relationship
     // types in a second one.
+    const isRelationship = schema === CYPHER_RELATIONSHIPS
+    // An old parser of Cypher reads a Unicode escape also in backticks. Thus a name
+    // with a backslash goes into a string, where the escapes are known.
+    if (name.includes('\\')) {
+      const text = `'${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+      return isRelationship
+        ? `MATCH (a)-[r]->(b) WHERE type(r) = ${text} RETURN a, r, b LIMIT 100;`
+        : `MATCH (n) WHERE ${text} IN labels(n) RETURN n LIMIT 100;`
+    }
     const quoted = `\`${name.replace(/`/g, '``')}\``
-    return schema === CYPHER_RELATIONSHIPS
+    return isRelationship
       ? `MATCH (a)-[r:${quoted}]->(b) RETURN a, r, b LIMIT 100;`
       : `MATCH (n:${quoted}) RETURN n LIMIT 100;`
   }

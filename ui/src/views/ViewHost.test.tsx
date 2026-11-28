@@ -21,6 +21,7 @@ vi.mock('../bindings', async () =>
   (await import('../test/mockBindings')).createBindingsMock(),
 )
 vi.mock('./chart/ChartCanvas', () => import('./chart/FakeChartCanvas'))
+vi.mock('./graph/GraphCanvas', () => import('./graph/FakeGraphCanvas'))
 
 const queryPreview = vi.mocked(commands.queryPreview)
 
@@ -68,6 +69,28 @@ beforeEach(() => {
 })
 
 describe('the view switch', () => {
+  test('a result with nodes starts in the graph view, and the grid stays one click away', async () => {
+    const user = userEvent.setup()
+    const node = { id: 'a', labels: ['Person'], properties: { name: 'Ann' } }
+    render(
+      host({
+        columns: [{ name: 'n', type_name: 'NODE', kind: 'json' }],
+        rows: [[JSON.stringify(node)]],
+        totalRows: 1,
+      }),
+    )
+
+    await waitFor(() => expect(viewButton('Graph')).toBeEnabled())
+    expect(viewButton('Graph')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('img', { name: /Graph with 1 node/ }),
+    ).toBeInTheDocument()
+    await user.click(viewButton('Grid'))
+
+    expect(screen.getByRole('grid')).toBeInTheDocument()
+    expect(viewButton('Grid')).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('the grid is the view of a new result', async () => {
     render(host())
 

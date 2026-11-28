@@ -25,6 +25,9 @@ describe('firstRowsStatement', () => {
     expect(
       firstRowsStatement({ schema: 'nodes', name: 'My `Label`' }, 'cypher'),
     ).toBe('MATCH (n:`My ``Label```) RETURN n LIMIT 100;')
+    expect(
+      firstRowsStatement({ schema: 'nodes', name: "a\\u0060'b" }, 'cypher'),
+    ).toBe("MATCH (n) WHERE 'a\\\\u0060\\'b' IN labels(n) RETURN n LIMIT 100;")
   })
 
   test('uses the syntax of MongoDB for a collection', () => {

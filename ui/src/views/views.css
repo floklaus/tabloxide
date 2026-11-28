@@ -573,3 +573,162 @@
   color: var(--color-text-muted);
   font-size: 12px;
 }
+
+/* The graph view of a result. */
+
+.graph {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.graph__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.graph__summary {
+  margin: 0;
+  font-size: 13px;
+}
+
+.graph__summary strong {
+  font-weight: 600;
+}
+
+.graph__body {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.graph__body > .chart__canvas {
+  flex: 1;
+  min-width: 0;
+}
+
+.graph__panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 16rem;
+  min-height: 0;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.graph__panel p {
+  margin: 0;
+}
+
+.graph__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.graph__list select {
+  width: 100%;
+}
+
+.graph__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.graph__code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.graph__muted {
+  color: var(--color-text-muted);
+}
+
+.graph__properties {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.graph__properties div {
+  display: grid;
+  grid-template-columns: minmax(4rem, auto) 1fr;
+  gap: 0.5rem;
+}
+
+.graph__properties dt {
+  color: var(--color-text-muted);
+}
+
+.graph__properties dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A narrow view shows the details below the graph. */
+@container (max-width: 40rem) {
+  .graph__body {
+    flex-direction: column;
+  }
+
+  .graph__panel {
+    width: auto;
+    max-height: 14rem;
+  }
+}
+
+.graph__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.graph__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-muted);
+  list-style: none;
+}
+
+.graph__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.graph__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+/* A relationship type has a short line in the colour of the lines of the graph. */
+.graph__line {
+  width: 0.8rem;
+  height: 2px;
+  background: var(--color-text-muted);
+}
+
+.graph__part {
+  color: var(--color-text-muted);
+}

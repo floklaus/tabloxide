@@ -45,6 +45,7 @@ export type InitialTabs = { files: string[]; active: string }
 const SERVER_VERSIONS: Record<string, string> = {
   postgres: '17.2',
   mongodb: '8.0.4',
+  neo4j: '5.26.0 Community',
 }
 
 /** The open sessions: the session identifier and its connection. */

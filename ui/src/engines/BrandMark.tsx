@@ -3,6 +3,7 @@ import {
   siDuckdb,
   siInfluxdb,
   siMongodb,
+  siNeo4j,
   siPostgresql,
 } from 'simple-icons'
 import type { AiProvider } from '../bindings'
@@ -20,6 +21,7 @@ const ENGINE_MARKS: Record<string, Mark | undefined> = {
   duckdb: siDuckdb,
   mongodb: siMongodb,
   influxdb: siInfluxdb,
+  neo4j: siNeo4j,
 }
 
 const AI_MARKS: Record<AiProvider, Mark> = {

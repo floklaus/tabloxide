@@ -3,9 +3,12 @@ import { CHART_COLUMN_ACTIONS } from './chart/chartFromColumns'
 import { ChartView } from './chart/ChartView'
 import { chartScore } from './chart/proposeChart'
 import { GridView } from './GridView'
+import { graphScore, isGraphResult } from './graph/graphModel'
+import { GraphView } from './graph/GraphView'
 import { ProfileView } from './profile/ProfileView'
 import {
   CHART_VIEW_ID,
+  GRAPH_VIEW_ID,
   GRID_VIEW_ID,
   PROFILE_VIEW_ID,
   type ResultView,
@@ -23,6 +26,15 @@ const GRID: ResultView = {
 
 /** The built-in views other than the grid. */
 const OTHER_VIEWS: ResultView[] = [
+  {
+    id: GRAPH_VIEW_ID,
+    name: 'Graph',
+    accepts: graphScore,
+    Component: GraphView,
+    // The layout is the only setting. It needs no saved views.
+    hasSettings: false,
+    isDefaultFor: isGraphResult,
+  },
   {
     id: CHART_VIEW_ID,
     name: 'Chart',
@@ -52,4 +64,12 @@ export function viewsFor(columns: Column[]): ResultView[] {
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
   return [GRID, ...scored.map((item) => item.view)]
+}
+
+/** The view of a new result: a view that the result shows best in, else the grid. */
+export function defaultViewFor(
+  views: ResultView[],
+  columns: Column[],
+): ResultView {
+  return views.find((view) => view.isDefaultFor?.(columns)) ?? views[0]
 }

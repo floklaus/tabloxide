@@ -3,6 +3,7 @@ import type {
   Outcome_Serialize,
   StatementReport_Serialize,
 } from '../../src/bindings'
+import { graphRows } from './graph'
 
 /** The results of the statements that the screenshots run. */
 
@@ -230,6 +231,20 @@ export function runStatement(sql: string): StatementReport_Serialize {
         OPEN_ORDERS,
       ),
       21,
+    )
+  }
+  if (sql.includes('MATCH (p:Person)')) {
+    return report(
+      sql,
+      rows(
+        [
+          column('p', 'NODE', 'json'),
+          column('r', 'RELATIONSHIP', 'json'),
+          column('m', 'NODE', 'json'),
+        ],
+        graphRows(),
+      ),
+      9,
     )
   }
   if (sql.includes('db.orders.find')) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ColumnAction } from '../results/gridModel'
 import { sqlTabIdOf, useTabsStore } from '../tabs/tabsStore'
-import { viewsFor } from './registry'
+import { defaultViewFor, viewsFor } from './registry'
 import { SavedViews } from './SavedViews'
 import { useStatementNumber } from './statementNumber'
 import { savedViewsOf, viewFilePath, type SavedView } from './viewFile'
@@ -38,8 +38,10 @@ export function ViewHost(props: Props) {
   const state = useViewStore((store) => statementViews(store, tabId, statement))
   const change = useViewStore((store) => store.change)
   const views = useMemo(() => viewsFor(data.columns), [data.columns])
-  // A view that does not accept the new columns gives its place to the grid.
-  const view = views.find((item) => item.id === state.view) ?? views[0]
+  // A view that does not accept the new columns gives its place to the default view.
+  const view =
+    views.find((item) => item.id === state.view) ??
+    defaultViewFor(views, data.columns)
   // The number of the statement comes from the backend a moment after the result.
   const canChange = statement !== null
 

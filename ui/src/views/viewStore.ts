@@ -1,9 +1,12 @@
 import { create } from 'zustand'
-import { GRID_VIEW_ID } from './viewTypes'
 
 /** The view of the result of one statement, and the settings of each view that the user changed. */
 export type StatementViews = {
-  view: string
+  /**
+   * The view that the user selected. `null` until the user selects one: then the
+   * result shows in its default view.
+   */
+  view: string | null
   /** The settings of each view, by the identifier of the view. */
   settings: Record<string, unknown>
   /** The name of the saved view that the settings came from. */
@@ -11,7 +14,7 @@ export type StatementViews = {
 }
 
 const DEFAULT: StatementViews = {
-  view: GRID_VIEW_ID,
+  view: null,
   settings: {},
   savedName: null,
 }

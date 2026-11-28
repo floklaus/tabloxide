@@ -89,11 +89,21 @@ describe('the language of a code block', () => {
   })
 
   test('a language without a guide gets a note in the panel', async () => {
-    showAnswer('neo4j', '```text\nMATCH (n) RETURN n\n```')
+    showAnswer('janusgraph', '```text\ng.V().limit(5)\n```')
 
     expect(
       await screen.findByText(/no guide of the AI for the query language/),
     ).toBeInTheDocument()
+  })
+
+  test('Cypher has a guide, and its block has Insert', async () => {
+    showAnswer('neo4j', '```cypher\nMATCH (n) RETURN n LIMIT 5\n```')
+
+    await screen.findByText('MATCH (n) RETURN n LIMIT 5')
+    expect(
+      screen.queryByText(/no guide of the AI for the query language/),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Insert' })).toBeInTheDocument()
   })
 
   test('a known language gets no note', async () => {

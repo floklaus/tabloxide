@@ -16,6 +16,7 @@ export const LOCAL_ID = 'conn-local-shop'
 export const STAGING_ID = 'conn-staging-shop'
 export const LIVE_ID = 'conn-live-shop'
 export const ARCHIVE_ID = 'conn-orders-archive'
+export const MOVIES_ID = 'conn-movies-graph'
 
 const CONNECTIONS: ConnectionProfile_Serialize[] = [
   {
@@ -73,6 +74,19 @@ const CONNECTIONS: ConnectionProfile_Serialize[] = [
     tls_mode: 'disable',
     connect_timeout_secs: 10,
     params: { authSource: 'admin' },
+    secret: { type: 'keychain' },
+  },
+  {
+    id: MOVIES_ID,
+    name: 'Movies graph',
+    engine: 'neo4j',
+    environment: 'development',
+    host: 'localhost',
+    port: 7687,
+    database: 'neo4j',
+    user: 'neo4j',
+    tls_mode: 'disable',
+    connect_timeout_secs: 10,
     secret: { type: 'keychain' },
   },
 ]
