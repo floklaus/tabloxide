@@ -1,0 +1,10 @@
+[
+  {
+    "plan_type": "logical_plan",
+    "plan": "Aggregate: groupBy=[[home.room]], aggr=[[avg(home.temp)]]\n  TableScan: home projection=[room, temp]"
+  },
+  {
+    "plan_type": "physical_plan",
+    "plan": "AggregateExec: mode=FinalPartitioned, gby=[room@0 as room], aggr=[avg(home.temp)], ordering_mode=Sorted\n  RepartitionExec: partitioning=Hash([room@0], 16), input_partitions=16, preserve_order=true, sort_exprs=room@0 ASC\n    AggregateExec: mode=Partial, gby=[room@0 as room], aggr=[avg(home.temp)], ordering_mode=Sorted\n      RepartitionExec: partitioning=RoundRobinBatch(16), input_partitions=1, maintains_sort_order=true\n        ProjectionExec: expr=[room@0 as room, temp@1 as temp]\n          DeduplicateExec: [room@0 ASC,time@2 ASC]\n            SortExec: expr=[room@0 ASC, time@2 ASC, __chunk_order@3 ASC], preserve_partitioning=[false]\n              RecordBatchesExec: chunks=1 [Buffer=1], projection=[room, temp, time, __chunk_order]\n"
+  }
+]

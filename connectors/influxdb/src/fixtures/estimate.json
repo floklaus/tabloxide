@@ -1,0 +1,10 @@
+[
+  {
+    "plan_type": "logical_plan",
+    "plan": "Sort: home.room ASC NULLS LAST\n  Aggregate: groupBy=[[home.room]], aggr=[[avg(home.temp)]]\n    Projection: home.room, home.temp\n      Filter: home.time > TimestampNanosecond(1795879126415058805, None)\n        TableScan: home projection=[room, temp, time], partial_filters=[home.time > TimestampNanosecond(1795879126415058805, None)]"
+  },
+  {
+    "plan_type": "physical_plan",
+    "plan": "SortPreservingMergeExec: [room@0 ASC NULLS LAST]\n  SortExec: expr=[room@0 ASC NULLS LAST], preserve_partitioning=[true]\n    AggregateExec: mode=FinalPartitioned, gby=[room@0 as room], aggr=[avg(home.temp)], ordering_mode=Sorted\n      RepartitionExec: partitioning=Hash([room@0], 16), input_partitions=16, preserve_order=true, sort_exprs=room@0 ASC\n        AggregateExec: mode=Partial, gby=[room@0 as room], aggr=[avg(home.temp)], ordering_mode=Sorted\n          FilterExec: time@2 > 1795879126415058805, projection=[room@0, temp@1]\n            RepartitionExec: partitioning=RoundRobinBatch(16), input_partitions=1, maintains_sort_order=true\n              ProjectionExec: expr=[room@0 as room, temp@1 as temp, time@2 as time]\n                DeduplicateExec: [room@0 ASC,time@2 ASC]\n                  SortExec: expr=[room@0 ASC, time@2 ASC, __chunk_order@3 ASC], preserve_partitioning=[false]\n                    FilterExec: time@2 > 1795879126415058805\n                      RecordBatchesExec: chunks=1 [Buffer=1], projection=[room, temp, time, __chunk_order]\n"
+  }
+]

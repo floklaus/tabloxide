@@ -1,0 +1,8 @@
+engine = "influxdb"
+display_name = "InfluxDB 3"
+version = "0.1.0"
+protocol = 1
+program = "tabloxide-connector-influxdb"
+language = "sql"
+default_port = 8181
+publisher = "Tabloxide project"
