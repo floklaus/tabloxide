@@ -113,6 +113,7 @@ mod tests {
             read_only: false,
             engine: tabloxide_core::Engine::postgres(),
             params: BTreeMap::new(),
+            tags: Vec::new(),
             secret: SecretSource::Keychain,
         }
     }

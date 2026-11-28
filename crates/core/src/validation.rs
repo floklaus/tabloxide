@@ -4,6 +4,10 @@ use crate::connection::{ConnectionProfile, Engine, SecretSource};
 use serde::Serialize;
 
 pub const MAX_TIMEOUT_SECS: u32 = 3600;
+/// The largest number of tags of one connection.
+pub const MAX_TAGS: usize = 10;
+/// The longest tag, in characters.
+pub const MAX_TAG_CHARS: usize = 30;
 
 /// The driver sets these parameters from the profile fields. An extra parameter cannot replace them.
 const RESERVED_PARAMS: [&str; 7] = [
@@ -45,6 +49,44 @@ fn timeout_issue(field: &str, seconds: u32) -> Option<ValidationIssue> {
             format!("The timeout must be between 1 and {MAX_TIMEOUT_SECS} seconds."),
         )
     })
+}
+
+/// A tag has letters, digits, spaces, `-`, `_`, and `.`, and each tag is in the
+/// list one time.
+fn tag_issue(profile: &ConnectionProfile) -> Option<ValidationIssue> {
+    let tags = &profile.tags;
+    if tags.len() > MAX_TAGS {
+        return Some(issue(
+            "tags",
+            format!("A connection has a maximum of {MAX_TAGS} tags."),
+        ));
+    }
+    for (index, tag) in tags.iter().enumerate() {
+        let is_valid = !tag.trim().is_empty()
+            && tag.trim() == tag
+            && tag.chars().count() <= MAX_TAG_CHARS
+            && tag
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'));
+        if !is_valid {
+            return Some(issue(
+                "tags",
+                format!(
+                    "The tag \"{tag}\" is not valid. A tag has 1 to {MAX_TAG_CHARS} letters, digits, spaces, \"-\", \"_\", or \".\"."
+                ),
+            ));
+        }
+        if tags[..index]
+            .iter()
+            .any(|other| other.to_lowercase() == tag.to_lowercase())
+        {
+            return Some(issue(
+                "tags",
+                format!("The tag \"{tag}\" is in the list two times."),
+            ));
+        }
+    }
+    None
 }
 
 /// A file engine needs only a name and the path of the database file.
@@ -147,9 +189,13 @@ pub fn validate_profile(profile: &ConnectionProfile) -> Vec<ValidationIssue> {
         return file_engine_issues(profile)
             .into_iter()
             .chain(query_timeout_issue(profile))
+            .chain(tag_issue(profile))
             .collect();
     }
     server_engine_issues(profile)
+        .into_iter()
+        .chain(tag_issue(profile))
+        .collect()
 }
 
 fn server_engine_issues(profile: &ConnectionProfile) -> Vec<ValidationIssue> {
@@ -321,5 +367,30 @@ mod tests {
         };
 
         assert!(validate_profile(&profile).is_empty());
+    }
+
+    #[test]
+    fn tags_have_a_limit_and_simple_characters() {
+        let with = |tags: &[&str]| ConnectionProfile {
+            tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
+            ..sample_profile()
+        };
+
+        assert!(validate_profile(&with(&["reporting", "customer A", "eu-west_1.b"])).is_empty());
+        for tags in [
+            vec!["ok", " padded"],
+            vec![""],
+            vec!["semi;colon"],
+            vec!["Reporting", "reporting"],
+            vec!["x"; MAX_TAGS + 1],
+        ] {
+            assert_eq!(
+                fields(&validate_profile(&with(&tags))),
+                ["tags"],
+                "{tags:?}"
+            );
+        }
+        let long = "a".repeat(MAX_TAG_CHARS + 1);
+        assert_eq!(fields(&validate_profile(&with(&[&long]))), ["tags"]);
     }
 }

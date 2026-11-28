@@ -84,7 +84,20 @@ The Files view filters only the folders that loaded. Open a folder to include it
 
 The database connections are in a dialog, not in a side view. To open the dialog, select **Connections › Manage connections…**, or **Manage connections…** in the connection menu of the title bar.
 
-The list at the left side shows the connections in groups by environment, production first. Each connection shows the mark of its database engine, its server or file, and the state of its last test. The mark **This tab** shows the connection of the current tab.
+The list at the left side shows the connections in groups by environment, production first. Each connection shows the mark of its database engine, its server or file, and its tags. The mark **This tab** shows the connection of the current tab.
+
+The status mark at the top right of each card shows the state of the last test. Hold the pointer on the mark to see the state, for example "Connected · 17.2" or the cause of a failure.
+
+| Mark | State |
+| --- | --- |
+| Ring | Not tested |
+| Open arc | Testing |
+| Filled circle | Connected |
+| Diamond | Failed |
+
+The filter field above the list finds connections by name, engine, server, database, or tag. The case of the letters is not important. Below the field, each tag of the workspace has a button. Select one or more tags to show only the connections with each selected tag. **Clear the filter** shows all connections again.
+
+The field **Tags** of the form holds the tags of a connection. Type a tag, then push Enter or type a comma. Backspace in the empty field deletes the last tag. A connection has a maximum of 10 tags. A tag has a maximum of 30 characters: letters, digits, spaces, `-`, `_`, and `.`.
 
 The right side shows the form of the selected connection.
 

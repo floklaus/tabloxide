@@ -49,6 +49,7 @@ pub async fn start_server(with_tls: bool) -> (ContainerAsync<Postgres>, Connecti
         read_only: false,
         engine: tabloxide_core::Engine::postgres(),
         params: BTreeMap::new(),
+        tags: Vec::new(),
         secret: SecretSource::Keychain,
     };
     (container, profile)

@@ -135,6 +135,7 @@ async fn closed_port_is_an_unreachable_error() {
         read_only: false,
         engine: tabloxide_core::Engine::postgres(),
         params: BTreeMap::new(),
+        tags: Vec::new(),
         secret: SecretSource::None,
     };
 

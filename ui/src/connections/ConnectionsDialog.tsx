@@ -14,6 +14,7 @@ import { useWorkspaceStore } from '../workspace/workspaceStore'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ConnectionForm } from './ConnectionForm'
 import {
+  allTags,
   connectionStatus,
   connectionTarget,
   groupConnections,
@@ -22,21 +23,74 @@ import { useConnectionStore, type TestState } from './connectionStore'
 import type { ConnectionProfile } from './formModel'
 import { Modal } from './Modal'
 import { TestResult } from './TestResult'
+import { StatusMark, type Status } from '../view/StatusMark'
 
 type Props = { onClose: () => void }
 
 const NO_CONNECTIONS: ConnectionProfile[] = []
 
-/** The state of a connection in one short line, from its last test. */
+/** The state of a connection for the tooltip of its status mark, from its last test. */
 function statusOf(
   profile: ConnectionProfile,
   test: TestState | undefined,
-): { text: string; tone: 'ok' | 'error' | 'muted' } {
+): { text: string; status: Status } {
   const { status, label } = connectionStatus(profile, test)
-  if (status === 'ok' && test?.status === 'connected') {
-    return { text: `Connected · ${test.version}`, tone: 'ok' }
+  if (test?.status === 'connected') {
+    return { text: `Connected · ${test.version}`, status }
   }
-  return { text: label, tone: status === 'error' ? 'error' : 'muted' }
+  if (test?.status === 'failed') {
+    return { text: `Failed: ${test.error.detail || test.error.advice}`, status }
+  }
+  return { text: label, status }
+}
+
+/** The filter of the list: a text field, and a button for each tag. */
+function ListFilter({
+  text,
+  tags,
+  selectedTags,
+  onText,
+  onTags,
+}: {
+  text: string
+  tags: string[]
+  selectedTags: string[]
+  onText: (text: string) => void
+  onTags: (tags: string[]) => void
+}) {
+  const toggle = (tag: string) =>
+    onTags(
+      selectedTags.includes(tag)
+        ? selectedTags.filter((item) => item !== tag)
+        : [...selectedTags, tag],
+    )
+  return (
+    <div className="connection-filter">
+      <input
+        type="search"
+        className="connection-filter__text"
+        placeholder="Filter by name, server, or tag"
+        aria-label="Filter the connections"
+        value={text}
+        onChange={(event) => onText(event.target.value)}
+      />
+      {tags.length > 0 && (
+        <div className="connection-filter__tags" role="group" aria-label="Tags">
+          {tags.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              className="tag tag--toggle"
+              aria-pressed={selectedTags.includes(tag)}
+              onClick={() => toggle(tag)}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** The actions of a stored connection, above its form. */
@@ -134,14 +188,25 @@ export function ConnectionsDialog({ onClose }: Props) {
   const currentId = activeConnection()?.id
   const [deleting, setDeleting] = useState<ConnectionProfile | null>(null)
 
-  const groups = groupConnections(connections, '')
+  const [filterText, setFilterText] = useState('')
+  const [filterTags, setFilterTags] = useState<string[]>([])
+  const tagList = allTags(connections)
+  // A tag that no connection has now does not filter the list.
+  const activeTags = filterTags.filter((tag) => tagList.includes(tag))
+  const groups = groupConnections(connections, filterText, activeTags)
+  const isFiltered = filterText.trim() !== '' || activeTags.length > 0
+  const clearFilter = () => {
+    setFilterText('')
+    setFilterTags([])
+  }
   const isAdding = editing?.isNew === true
   // Without a selection, the connection of the tab shows, or the first one of the list.
   const selected = isAdding
     ? undefined
     : (connections.find((profile) => profile.id === editing?.profile.id) ??
       connections.find((profile) => profile.id === currentId) ??
-      groups[0]?.connections[0])
+      groups[0]?.connections[0] ??
+      connections[0])
   const hasNone = connections.length === 0
 
   // Without a connection, the dialog starts with the form for a new one.
@@ -165,6 +230,27 @@ export function ConnectionsDialog({ onClose }: Props) {
     >
       <div className="ai">
         <div className="ai__side">
+          {!hasNone && (
+            <ListFilter
+              text={filterText}
+              tags={tagList}
+              selectedTags={activeTags}
+              onText={setFilterText}
+              onTags={setFilterTags}
+            />
+          )}
+          {isFiltered && groups.length === 0 && (
+            <div className="connection-filter__empty">
+              <p>No connection matches the filter.</p>
+              <button
+                type="button"
+                className="link-button"
+                onClick={clearFilter}
+              >
+                Clear the filter
+              </button>
+            </div>
+          )}
           {groups.map((group) => (
             <div key={group.environment} className="ai__group">
               <p className="ai__group-head">
@@ -179,7 +265,7 @@ export function ConnectionsDialog({ onClose }: Props) {
                     <li key={profile.id}>
                       <button
                         type="button"
-                        className="ai__item"
+                        className="ai__item ai__item--compact"
                         aria-current={
                           selected?.id === profile.id ? 'true' : undefined
                         }
@@ -196,18 +282,25 @@ export function ConnectionsDialog({ onClose }: Props) {
                           {profile.id === currentId && (
                             <span className="ai__default">This tab</span>
                           )}
+                          <span className="ai__item-status" title={status.text}>
+                            <StatusMark
+                              status={status.status}
+                              label={status.text}
+                            />
+                          </span>
                         </span>
                         <span className="ai__item-service">
                           {connectionTarget(profile)}
                         </span>
-                        <span
-                          className={`ai__status ai__status--${status.tone}`}
-                        >
-                          {status.tone === 'ok' && (
-                            <Icon name="check" size={12} />
-                          )}
-                          {status.text}
-                        </span>
+                        {(profile.tags ?? []).length > 0 && (
+                          <span className="ai__item-tags">
+                            {(profile.tags ?? []).map((tag) => (
+                              <span key={tag} className="tag tag--small">
+                                {tag}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </button>
                     </li>
                   )

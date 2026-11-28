@@ -265,6 +265,7 @@ pub fn profile_from_wire(engine: &Engine, wire: &v1::ConnectionProfile) -> Conne
         query_timeout_secs: wire.query_timeout_secs,
         read_only: wire.read_only,
         params: wire.params.clone().into_iter().collect::<BTreeMap<_, _>>(),
+        tags: Vec::new(),
         secret: SecretSource::None,
     }
 }

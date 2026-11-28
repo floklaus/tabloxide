@@ -33,6 +33,8 @@ export type ConnectionDraft = {
   authSource: string
   /** MongoDB: the host is a DNS seed list (`mongodb+srv://`), as MongoDB Atlas uses. */
   isSrv: boolean
+  /** The tags of the connection, in the sequence of the user. */
+  tags: string[]
 }
 
 /** The engine with its own fields in the form. */
@@ -98,6 +100,7 @@ export function toDraft(profile: ConnectionProfile): ConnectionDraft {
     readOnly: profile.read_only ?? false,
     authSource: engine === MONGODB ? (params[AUTH_SOURCE_PARAM] ?? '') : '',
     isSrv: engine === MONGODB && params[SRV_PARAM] === 'true',
+    tags: profile.tags ?? [],
   }
 }
 
@@ -223,6 +226,7 @@ function toFileProfile(draft: ConnectionDraft): DraftResult {
         ? {}
         : { query_timeout_secs: queryTimeout }),
       ...(draft.readOnly ? { read_only: true } : {}),
+      ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
     },
   }
 }
@@ -294,8 +298,26 @@ export function toProfile(draft: ConnectionDraft): DraftResult {
         : { query_timeout_secs: queryTimeout }),
       ...(Object.keys(allParams).length === 0 ? {} : { params: allParams }),
       ...(draft.readOnly ? { read_only: true } : {}),
+      ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
     },
   }
+}
+
+/**
+ * Adds the tags of `text` to `tags`: each part between two commas, without the
+ * spaces at its ends. A tag that the list has already, also in other letter case,
+ * is not added again.
+ */
+export function addTags(tags: string[], text: string): string[] {
+  const result = [...tags]
+  for (const part of text.split(',')) {
+    const tag = part.trim()
+    const isNew = !result.some(
+      (item) => item.toLowerCase() === tag.toLowerCase(),
+    )
+    if (tag !== '' && isNew) result.push(tag)
+  }
+  return result
 }
 
 /** Returns the message for one field, or `undefined` if the field has no problem. */

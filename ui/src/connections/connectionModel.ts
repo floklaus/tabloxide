@@ -62,17 +62,45 @@ export type ConnectionGroup = {
   connections: ConnectionProfile[]
 }
 
+/** The tags of all connections, each one time, in alphabetical sequence. */
+export function allTags(connections: ConnectionProfile[]): string[] {
+  const byKey = new Map<string, string>()
+  for (const profile of connections) {
+    for (const tag of profile.tags ?? []) {
+      if (!byKey.has(tag.toLowerCase())) byKey.set(tag.toLowerCase(), tag)
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b))
+}
+
+/**
+ * `true` if the connection matches the filter text and has each selected tag. The
+ * text can be in the name, the engine, the server, the database, or a tag.
+ */
+export function matchesFilter(
+  profile: ConnectionProfile,
+  filter: string,
+  selectedTags: string[] = [],
+): boolean {
+  const text = filter.trim().toLowerCase()
+  const tags = (profile.tags ?? []).map((tag) => tag.toLowerCase())
+  const hasTags = selectedTags.every((tag) => tags.includes(tag.toLowerCase()))
+  const hasText =
+    !text ||
+    profile.name.toLowerCase().includes(text) ||
+    connectionTarget(profile).toLowerCase().includes(text) ||
+    tags.some((tag) => tag.includes(text))
+  return hasTags && hasText
+}
+
 /** The connections in groups by environment, Production first, each in name order. */
 export function groupConnections(
   connections: ConnectionProfile[],
   filter: string,
+  selectedTags: string[] = [],
 ): ConnectionGroup[] {
-  const text = filter.trim().toLowerCase()
-  const matches = connections.filter(
-    (profile) =>
-      !text ||
-      profile.name.toLowerCase().includes(text) ||
-      connectionTarget(profile).toLowerCase().includes(text),
+  const matches = connections.filter((profile) =>
+    matchesFilter(profile, filter, selectedTags),
   )
   return ENVIRONMENT_ORDER.map((environment) => ({
     environment,

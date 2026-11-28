@@ -192,6 +192,10 @@ pub struct ConnectionProfile {
     /// Extra connection parameters of the database driver.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub params: BTreeMap<String, String>,
+    /// Words of the user that group connections, for example `reporting` or
+    /// `customer-a`. The list of connections can filter by them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     #[serde(default)]
     pub secret: SecretSource,
 }
@@ -216,6 +220,7 @@ impl ConnectionProfile {
             query_timeout_secs: None,
             read_only: false,
             params: BTreeMap::new(),
+            tags: Vec::new(),
             secret: SecretSource::Keychain,
         }
     }
@@ -259,6 +264,7 @@ pub(crate) mod tests {
             query_timeout_secs: None,
             read_only: false,
             params: BTreeMap::new(),
+            tags: Vec::new(),
             secret: SecretSource::Keychain,
         }
     }

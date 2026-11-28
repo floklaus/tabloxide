@@ -25,6 +25,7 @@ pub fn profile(database: &str) -> ConnectionProfile {
         query_timeout_secs: None,
         read_only: false,
         params: BTreeMap::new(),
+        tags: Vec::new(),
         secret: SecretSource::None,
     }
 }

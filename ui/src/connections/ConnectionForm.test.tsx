@@ -145,6 +145,36 @@ describe('ConnectionForm', () => {
     expect(screen.getByText('connection refused')).toBeInTheDocument()
   })
 
+  test('the tag field adds a tag with Enter and with a comma, removes one, and saves them', async () => {
+    vi.mocked(commands.connectionSave).mockResolvedValue(saved())
+    const { user } = renderForm()
+    const field = screen.getByRole('combobox', { name: 'Tags' })
+
+    await user.type(field, 'reporting{Enter}eu, Reporting,billing')
+    await user.click(screen.getByRole('button', { name: 'Remove the tag eu' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(commands.connectionSave).toHaveBeenCalledWith(
+      makeProfile({ tags: ['reporting', 'billing'] }),
+      null,
+    )
+  })
+
+  test('Backspace in the empty tag field removes the last tag', async () => {
+    const { user } = renderForm(makeProfile({ tags: ['a', 'b'] }))
+    const field = screen.getByRole('combobox', { name: 'Tags' })
+
+    await user.click(field)
+    await user.keyboard('{Backspace}')
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove the tag b' }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Remove the tag a' }),
+    ).toBeInTheDocument()
+  })
+
   test('"Cancel" closes without a save', async () => {
     const { user, onClose } = renderForm()
 

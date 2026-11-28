@@ -24,7 +24,10 @@ import { findEngine, useEngineStore } from '../engines/engineStore'
 import { InstallFromFile } from '../engines/InstallFromFile'
 import { EngineSelect, INSTALL_FROM_FILE } from './EngineSelect'
 import { ENVIRONMENT_OPTIONS, TLS_OPTIONS, secretOptions } from './options'
+import { TagInput } from './TagInput'
 import { TestResult } from './TestResult'
+import { allTags } from './connectionModel'
+import { useWorkspaceStore } from '../workspace/workspaceStore'
 
 type ConnectionFormProps = {
   profile: ConnectionProfile
@@ -56,6 +59,8 @@ export function ConnectionForm({
   const [download, setDownload] = useState<Engine | null>(null)
   const [isInstallingFile, setIsInstallingFile] = useState(false)
   useEngineStore((state) => state.engines)
+  const connections = useWorkspaceStore((state) => state.workspace?.connections)
+  const tagSuggestions = allTags(connections ?? [])
 
   const selectEngine = (engine: Engine) => {
     if (engine === INSTALL_FROM_FILE) {
@@ -74,7 +79,9 @@ export function ConnectionForm({
     value: ConnectionDraft[K],
   ) => setDraft((current) => ({ ...current, [key]: value }))
 
-  const text = (key: Exclude<keyof ConnectionDraft, 'readOnly' | 'isSrv'>) => ({
+  const text = (
+    key: Exclude<keyof ConnectionDraft, 'readOnly' | 'isSrv' | 'tags'>,
+  ) => ({
     value: draft[key],
     onChange: (event: { target: { value: string } }) =>
       update(key, event.target.value as never),
@@ -185,6 +192,20 @@ export function ConnectionForm({
                   </option>
                 ))}
               </select>
+            )}
+          </Field>
+          <Field
+            label="Tags"
+            error={error('tags')}
+            hint="Enter or a comma adds a tag."
+          >
+            {(props) => (
+              <TagInput
+                {...props}
+                tags={draft.tags}
+                suggestions={tagSuggestions}
+                onChange={(tags) => update('tags', tags)}
+              />
             )}
           </Field>
           {!isFile && (

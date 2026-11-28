@@ -186,6 +186,7 @@ pub(crate) mod tests {
             read_only: false,
             engine: tabloxide_core::Engine::postgres(),
             params: BTreeMap::from([("application_name".to_owned(), "tabloxide".to_owned())]),
+            tags: Vec::new(),
             secret: SecretSource::EnvVar {
                 name: "APP_DB_PASSWORD".to_owned(),
             },
@@ -232,6 +233,31 @@ pub(crate) mod tests {
         let loaded = WorkspaceConfig::load(dir.path()).unwrap();
 
         assert_eq!(loaded, config);
+    }
+
+    #[test]
+    fn the_tags_of_a_connection_go_into_the_file_and_come_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = WorkspaceConfig::default()
+            .with_connection(ConnectionProfile {
+                tags: vec!["reporting".to_owned(), "customer A".to_owned()],
+                ..profile("a", "Production")
+            })
+            .unwrap()
+            .with_connection(profile("b", "Local"))
+            .unwrap();
+
+        config.save(dir.path()).unwrap();
+        let text = std::fs::read_to_string(dir.path().join("tabloxide.toml")).unwrap();
+        let loaded = WorkspaceConfig::load(dir.path()).unwrap();
+
+        assert_eq!(loaded, config);
+        assert!(
+            text.contains("tags = [\n    \"reporting\",") || text.contains("tags = [\"reporting\""),
+            "{text}"
+        );
+        // A connection without tags writes no empty list.
+        assert_eq!(text.matches("tags").count(), 1, "{text}");
     }
 
     #[test]

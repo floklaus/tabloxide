@@ -44,6 +44,7 @@ const CONNECTIONS: ConnectionProfile_Serialize[] = [
     tls_mode: 'require',
     connect_timeout_secs: 10,
     query_timeout_secs: 60,
+    tags: ['shop', 'reporting'],
     secret: { type: 'env-var', name: 'SHOP_STAGING_PASSWORD' },
   },
   {
@@ -60,6 +61,7 @@ const CONNECTIONS: ConnectionProfile_Serialize[] = [
     query_timeout_secs: 30,
     read_only: true,
     params: { application_name: 'tabloxide' },
+    tags: ['shop', 'reporting', 'billing'],
     secret: { type: 'keychain' },
   },
   {
@@ -74,6 +76,7 @@ const CONNECTIONS: ConnectionProfile_Serialize[] = [
     tls_mode: 'disable',
     connect_timeout_secs: 10,
     params: { authSource: 'admin' },
+    tags: ['billing'],
     secret: { type: 'keychain' },
   },
   {

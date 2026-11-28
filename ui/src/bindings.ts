@@ -878,6 +878,11 @@ export type ConnectionProfile_Deserialize = {
 	read_only?: boolean,
 	/**  Extra connection parameters of the database driver. */
 	params?: { [key in string]: string },
+	/**
+	 *  Words of the user that group connections, for example `reporting` or
+	 *  `customer-a`. The list of connections can filter by them.
+	 */
+	tags?: string[],
 	secret?: SecretSource,
 };
 
@@ -906,6 +911,11 @@ export type ConnectionProfile_Serialize = {
 	read_only?: boolean,
 	/**  Extra connection parameters of the database driver. */
 	params?: { [key in string]: string },
+	/**
+	 *  Words of the user that group connections, for example `reporting` or
+	 *  `customer-a`. The list of connections can filter by them.
+	 */
+	tags?: string[],
 	secret: SecretSource,
 };
 

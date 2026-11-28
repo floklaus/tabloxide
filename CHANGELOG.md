@@ -51,6 +51,9 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The AI connections show the mark of the AI service before each connection.
 - The Schema view of a tab without a connection shows the select box **Select a connection**. Its menu is the connection menu of the title bar, and a selection connects the tab.
 - A selection in a connection menu opens a tab if the editor has no tab.
+- A connection can have tags, for example `reporting` or `customer-a`. The field **Tags** of the form adds a tag with Enter or a comma. The file `tabloxide.toml` keeps the tags.
+- A filter field above the list finds connections by name, server, database, or tag. A button for each tag shows only the connections with that tag.
+- The cards of the list are smaller. A status mark at the top right of each card shows the state of the last test. Its tooltip gives the state, for example "Connected · 17.2".
 
 ### InfluxDB 3
 

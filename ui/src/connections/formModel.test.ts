@@ -91,3 +91,14 @@ describe('formModel', () => {
     expect(issueFor(issues, 'host')).toBeUndefined()
   })
 })
+
+describe('the tags of a connection', () => {
+  test('a draft keeps the tags, and a profile has them only if it has one', () => {
+    const withTags = toProfile({ ...toDraft(makeProfile()), tags: ['a', 'b'] })
+    const without = toProfile(toDraft(makeProfile()))
+
+    expect(withTags.ok && withTags.profile.tags).toEqual(['a', 'b'])
+    expect(without.ok && without.profile).not.toHaveProperty('tags')
+    expect(toDraft(makeProfile({ tags: ['x'] })).tags).toEqual(['x'])
+  })
+})

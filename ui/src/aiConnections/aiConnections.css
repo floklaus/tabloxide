@@ -419,3 +419,140 @@
 .assistant__bar > .menu-button > .assistant__model {
   max-width: 100%;
 }
+
+/* The compact cards of the database connections: the name with the status mark
+   at the top right, then the server, then the tags. */
+.ai__item--compact {
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.ai__item--compact .ai__item-service {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai__item-status {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.ai__item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.connection-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.connection-filter__text {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.connection-filter__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.connection-filter__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.connection-filter__empty p {
+  margin: 0;
+}
+
+/* A tag: on a card, in the tag field of the form, and as a filter button. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg));
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tag--small {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.tag--toggle {
+  cursor: pointer;
+}
+
+.tag--toggle[aria-pressed='true'] {
+  border-color: var(--color-focus);
+  background: color-mix(in srgb, var(--color-focus) 18%, var(--color-bg));
+}
+
+.tag__remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tag__remove:hover {
+  color: var(--color-text);
+}
+
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+}
+
+.tag-input:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
+.tag-input:has([aria-invalid='true']) {
+  border-color: var(--color-danger);
+}
+
+/* The field is a part of the box. It has no border of its own. */
+.tag-input .tag-input__field {
+  flex: 1;
+  width: auto;
+  min-width: 6rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: none;
+  outline: none;
+}

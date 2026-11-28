@@ -63,7 +63,9 @@ describe('Database connections', () => {
       'Development',
     ])
     const local = item(/^Local/)
-    expect(local).toHaveTextContent('Not tested')
+    // The state is an icon with a tooltip, not a line of text.
+    const mark = within(local).getByRole('img', { name: 'Not tested' })
+    expect(mark.closest('[title]')).toHaveAttribute('title', 'Not tested')
     expect(local.querySelector('svg.brand-mark')).not.toBeNull()
     // Without a connection of the tab, the first connection shows.
     expect(item(/^Live/)).toHaveAttribute('aria-current', 'true')
@@ -130,7 +132,13 @@ describe('Database connections', () => {
 
     await user.click(screen.getByRole('button', { name: 'Test' }))
 
-    await waitFor(() => expect(item(/^Live/)).toHaveTextContent('Failed'))
+    await waitFor(() =>
+      expect(
+        within(item(/^Live/)).getByRole('img', {
+          name: 'Failed: password refused',
+        }),
+      ).toBeInTheDocument(),
+    )
     expect(screen.getByRole('alert')).toHaveTextContent('password refused')
     expect(
       screen.getByRole('button', { name: 'Test again' }),
@@ -149,9 +157,13 @@ describe('Database connections', () => {
     )
 
     await waitFor(() =>
-      expect(item(/^Local/)).toHaveTextContent('Connected · 17.2'),
+      expect(
+        within(item(/^Local/)).getByRole('img', { name: 'Connected · 17.2' }),
+      ).toBeInTheDocument(),
     )
-    expect(item(/^Live/)).toHaveTextContent('Connected · 17.2')
+    expect(
+      within(item(/^Live/)).getByRole('img', { name: 'Connected · 17.2' }),
+    ).toBeInTheDocument()
     expect(commands.connectionTest).toHaveBeenCalledTimes(2)
   })
 
@@ -276,6 +288,75 @@ describe('Database connections', () => {
     await user.click(within(form).getByRole('button', { name: 'Cancel' }))
 
     expect(onClose).toHaveBeenCalled()
+  })
+
+  test('a card shows the tags of its connection', () => {
+    renderDialog([makeProfile({ tags: ['reporting', 'eu'] }), LIVE])
+
+    const local = item(/^Local/)
+    expect(
+      within(local)
+        .getAllByText(/reporting|eu/)
+        .map((tag) => tag.textContent),
+    ).toEqual(['reporting', 'eu'])
+  })
+
+  test('the filter finds connections by name, by server, and by tag', async () => {
+    const reports = makeProfile({
+      id: 'id-3',
+      name: 'Reports',
+      host: 'db.reports.internal',
+      tags: ['reporting'],
+    })
+    const { user } = renderDialog([LOCAL, LIVE, reports])
+    const filter = screen.getByRole('searchbox', {
+      name: 'Filter the connections',
+    })
+
+    await user.type(filter, 'live')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(item(/^Live/)).toBeInTheDocument()
+
+    await user.clear(filter)
+    await user.type(filter, 'reports.internal')
+    expect(item(/^Reports/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Live/ })).toBeNull()
+
+    await user.clear(filter)
+    await user.type(filter, 'REPORTING')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  test('a tag button shows only the connections with that tag', async () => {
+    const { user } = renderDialog([
+      makeProfile({ tags: ['reporting'] }),
+      { ...LIVE, tags: ['billing'] },
+    ])
+    const tags = screen.getByRole('group', { name: 'Tags' })
+
+    await user.click(within(tags).getByRole('button', { name: 'billing' }))
+
+    expect(
+      within(tags).getByRole('button', { name: 'billing' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(item(/^Live/)).toBeInTheDocument()
+  })
+
+  test('a filter without a match says so and clears', async () => {
+    const { user } = renderDialog()
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Filter the connections' }),
+      'nothing like this',
+    )
+    expect(
+      screen.getByText('No connection matches the filter.'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear the filter' }))
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
   test('the Escape key closes the dialog without a save', async () => {
