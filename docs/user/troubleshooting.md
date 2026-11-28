@@ -340,13 +340,13 @@ For the setup and the procedures, refer to [AI assistant](assistant.md).
 
 ### "No API key is stored"
 
-**Solution:** enter the API key in the assistant panel or in the preferences, group **AI assistant**.
+**Solution:** enter the API key in the assistant panel, or add an AI connection with **Connections › Manage AI connections…**.
 
-### "Check the API key in the preferences"
+### "Check the API key in the AI connections"
 
 **Cause:** the service rejected the key, or the key has no permission for the model.
 
-**Solution:** make a new key in the console of Anthropic, and enter it in the preferences.
+**Solution:** make a new key in the console of Anthropic. Select **Connections › Manage AI connections…**, select the connection, and enter the new key.
 
 ### "Check the credit of the account of the API key"
 

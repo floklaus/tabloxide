@@ -637,7 +637,7 @@ Status of M20 on 2026-11-26: M20 is complete in code. The user guide is `docs/us
 
 * The position of "Ask about these rows" in the results toolbar. It is not on the design canvas.
 * A shortcut for the Git console. The proposal is ``Ctrl+` ``, if the shortcut list does not use it.
-* The design canvas also has AI connections for more than one service. M19 does not need them. The texts say "Anthropic" until the AI connections exist. After that, the texts use the name of the service of the selected connection.
+* The design canvas also has AI connections for more than one service. M19 does not need them. Status on 2026-11-27: the AI connections are built for the Claude API (boards "AI connections" and "Add an AI connection"). The other services and the model picker of the assistant panel are not built. The texts say "Anthropic" until the AI connections exist. After that, the texts use the name of the service of the selected connection.
 
 ### M21 — AI for each database engine
 

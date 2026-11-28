@@ -42,15 +42,49 @@ Tabloxide does not store the conversation. It is gone when you close the workspa
 3. Enter the key in the field **API key of Anthropic**.
 4. Select **Save the key**.
 
-Tabloxide keeps the key in the credential store of the operating system. The key is not in a file of the workspace and not in the preferences.
+Tabloxide makes the AI connection **Claude** for the key. It keeps the key in the credential store of the operating system. The key is not in a file of the workspace and not in the preferences.
 
-To replace or remove the key, open **Preferences**. The group **AI assistant** has the same field and the button **Remove the key**.
+To replace or remove the key, use the AI connections (section 3).
 
-## 3. Select the model
+## 3. AI connections and models
 
-Open **Preferences**. In the group **AI assistant**, select the model. The default is Claude Opus 5.5. A model with a lower cost answers faster, but its answers can be less accurate.
+An AI connection is one account of an AI service: a name, an API key, and the models that the assistant shows. You can have more than one connection, for example a private account and an account of your team. At this time, each connection uses the Claude API of Anthropic.
 
-If the service declines a request of a model, the service can run the request again on a different model of Anthropic. Claude Haiku 5.5 does not have this function.
+To open the AI connections, select **Connections › Manage AI connections…**. The tab **AI assistant** of the preferences has the same button.
+
+The list at the left side shows each connection with the number of its models and its state. The state is **Connected**, **The key is not valid**, or **No API key**. The mark **Default** shows the default connection. A new conversation uses the default connection and its default model.
+
+### Add a connection
+
+1. Select **Add a connection**.
+2. Type a name and the API key.
+3. Select **Test the connection**. Tabloxide asks the service for the list of models and shows the number of models.
+4. Select **Add the connection**.
+
+A new connection shows the four newest models of the service. The newest one is its default model.
+
+### Change a connection
+
+Select the connection in the list. Then change its settings and select **Save**.
+
+| Setting | Function |
+| --- | --- |
+| Name | The name of the connection in the list. |
+| API key of Anthropic | The field is always empty, because Tabloxide never shows a stored key. Type a new key to replace the stored one. |
+| Test the connection | With a new key in the field, it tests that key and stores nothing. Without one, it tests the stored key and gets the list of models again. |
+| Use this connection for a new conversation | Makes the connection the default connection. |
+| Show | The models that the assistant shows. |
+| Default | The model of a new conversation. The default model always shows. |
+| Show new models automatically | Adds a model to the shown models when the service has it for the first time. The table marks such a model with **New**. |
+| Remove | Removes the connection, its API key, and its stored list of models. Tabloxide asks first. |
+
+The table of models shows the six newest models. **Show older models** shows the others.
+
+For each model, the table shows the context size, the maximum output size, the features, and the price for one million tokens. The service gives the names, the sizes, and the features. The prices come from a list in Tabloxide. If a model is not in that list, the price shows "Unknown". Examine the price list of Anthropic before you select a model.
+
+Tabloxide gets the list of models from the service when you add a connection and when you select **Get the list again**. It keeps the list for one day.
+
+A model with a lower cost answers faster, but its answers can be less accurate. If the service declines a request of a model, the service can run the request again on a different model of Anthropic. Not each model has this function.
 
 ## 4. Write SQL
 

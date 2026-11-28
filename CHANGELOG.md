@@ -31,10 +31,19 @@ The section `Unreleased` collects the changes after the last release. Before you
 - **Propose a chart** asks the AI assistant for the settings of a chart. The request sends your question, and the names and the types of the columns. It sends no rows. Tabloxide checks the answer against the columns before the chart changes.
 - `docs/user/charts.md` describes the charts.
 
+### AI connections
+
+- **Connections › Manage AI connections…** opens the AI connections. An AI connection is one account of an AI service: a name, an API key, and the models that the assistant shows. You can have more than one connection.
+- A new conversation uses the default connection and its default model. The API key of an earlier version becomes the connection **Claude**, with the model of the earlier preferences.
+- The table of models shows the context size, the output size, the features, and the price of each model. The list of models comes from the service. Tabloxide keeps it for one day.
+- **Test the connection** tests a new key before you store it. **Show new models automatically** adds a model when the service has it for the first time.
+- The tab **AI assistant** of the preferences shows the default connection and opens the AI connections. It does not have the model list and the key field now.
+- A request to an earlier model does not send a setting that the model refuses. Thus each model of the list can answer.
+
 ### Connections menu
 
 - The **Connections** menu has three sections: **Database**, **AI**, and **Git**. Each section has one item, and the item opens the screen of its section.
-- **Manage connections…** shows the Connections view. **API key and model…** opens the tab **AI assistant** of the preferences. **Show the Git view** shows the Git view.
+- **Manage connections…** shows the Connections view. **Manage AI connections…** opens the AI connections. **Show the Git view** shows the Git view.
 - The menu does not list the actions of one connection now. The menu of a connection in the Connections view has them. Its new actions are **Disconnect the current tab**, **Read the schema again**, and **Set environment**.
 - The command palette has each command as before, and the shortcuts did not change.
 
