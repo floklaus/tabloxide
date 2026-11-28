@@ -123,6 +123,18 @@ export function createBindingsMock() {
       assistantKeyDelete: vi
         .fn()
         .mockResolvedValue({ status: 'ok', data: null }),
+      assistantModels: vi.fn().mockResolvedValue({
+        status: 'ok',
+        data: {
+          status: 'ready',
+          is_from_cache: true,
+          list: { models: [], fetched_at_secs: 1_800_000_000, new_ids: [] },
+        },
+      }),
+      aiConnectionsLoad: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
+      aiConnectionSave: vi.fn(),
+      aiConnectionDelete: vi.fn(),
+      aiConnectionTest: vi.fn(),
       assistantAsk: vi.fn(),
       assistantCancel: vi.fn().mockResolvedValue(undefined),
       assistantExplain: vi.fn(),

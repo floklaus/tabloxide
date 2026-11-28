@@ -20,7 +20,12 @@ export type SidebarView =
 export type Density = 'comfortable' | 'compact'
 
 export type Dialog =
-  'preferences' | 'clone' | 'palette' | 'shortcuts' | 'layout'
+  | 'preferences'
+  | 'clone'
+  | 'palette'
+  | 'shortcuts'
+  | 'layout'
+  | 'ai-connections'
 
 /** The tabs of the Preferences dialog. */
 export type PreferencesTab =

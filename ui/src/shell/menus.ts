@@ -236,8 +236,7 @@ export function buildMenus(): Menu[] {
         item('connections.manage'),
         separator,
         { kind: 'heading', label: 'AI' },
-        // The heading gives "AI". The command palette shows the full label.
-        item('connections.ai', 'API key and model…'),
+        item('connections.ai'),
         separator,
         { kind: 'heading', label: 'Git' },
         item('connections.git'),

@@ -78,7 +78,7 @@ impl AnthropicProvider {
                 AssistantError::new(
                     AssistantErrorKind::Authentication,
                     "The API key has a character that is not permitted. Enter the key again \
-                     in the preferences.",
+                     in the AI connections.",
                 )
             })?;
         // The HTTP library does not write a sensitive value to a log.
@@ -177,8 +177,8 @@ fn kind_of_type(error_type: &str) -> Option<AssistantErrorKind> {
 
 fn advice(kind: AssistantErrorKind) -> &'static str {
     match kind {
-        AssistantErrorKind::MissingKey => "Enter the API key in the preferences.",
-        AssistantErrorKind::Authentication => "Check the API key in the preferences.",
+        AssistantErrorKind::MissingKey => "Enter the API key in the AI connections.",
+        AssistantErrorKind::Authentication => "Check the API key in the AI connections.",
         AssistantErrorKind::Billing => "Check the credit of the account of the API key.",
         AssistantErrorKind::RateLimit => "Wait a minute, then send the request again.",
         AssistantErrorKind::Unavailable => "Send the request again later.",
@@ -577,7 +577,7 @@ data: {\"type\":\"message_stop\"}\n\n";
         assert_eq!(error.kind, AssistantErrorKind::Authentication);
         assert_eq!(
             error.message,
-            "The AI service returned an error: invalid x-api-key Check the API key in the preferences."
+            "The AI service returned an error: invalid x-api-key Check the API key in the AI connections."
         );
         assert_eq!(
             status_error(529, "busy").kind,

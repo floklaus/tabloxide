@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { resetAiConnectionStore } from '../aiConnections/aiConnectionStore'
 import { commands } from '../bindings'
 import { PreferencesDialog } from './PreferencesDialog'
 import { resetShellStore, useShellStore } from '../shell/shellStore'
@@ -17,6 +18,7 @@ describe('PreferencesDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetShellStore()
+    resetAiConnectionStore()
     useThemeStore.getState().setTheme('light')
     usePreferencesStore.setState({
       preferences: DEFAULT_PREFERENCES,
@@ -118,28 +120,52 @@ describe('PreferencesDialog', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  test('stores the model of the assistant', async () => {
+  test('the tab "AI assistant" shows the default AI connection, and opens the AI connections on top', async () => {
     const user = userEvent.setup()
-    preferencesSave.mockResolvedValue({
+    const onClose = vi.fn()
+    vi.mocked(commands.aiConnectionsLoad).mockResolvedValue({
       status: 'ok',
-      data: DEFAULT_PREFERENCES,
+      data: [
+        {
+          connection: {
+            id: 'anthropic',
+            name: 'Claude',
+            provider: 'anthropic',
+            shown_models: ['claude-opus-5-5'],
+            default_model: 'claude-opus-5-5',
+            show_new_models: true,
+          },
+          has_key: true,
+          is_default: true,
+        },
+      ],
     })
-    render(<PreferencesDialog onClose={() => {}} />)
+    render(<PreferencesDialog onClose={onClose} />)
 
     await user.click(screen.getByRole('tab', { name: 'AI assistant' }))
-    await user.selectOptions(
-      screen.getByLabelText('Model'),
-      'claude-sonnet-5-5',
+    const panel = screen.getByRole('tabpanel', { name: 'AI assistant' })
+    expect(
+      await within(panel).findByText(/Default connection:/),
+    ).toHaveTextContent(
+      'Default connection: Claude. Default model: claude-opus-5-5.',
     )
-    await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(preferencesSave).toHaveBeenCalledWith({
-      ...DEFAULT_PREFERENCES,
-      assistant: {
-        ...DEFAULT_PREFERENCES.assistant,
-        model: 'claude-sonnet-5-5',
-      },
-    })
+    await user.click(
+      within(panel).getByRole('button', { name: 'Manage AI connections…' }),
+    )
+
+    const dialog = await screen.findByRole('dialog', { name: 'AI connections' })
+    // The preferences stay open below, with their changes.
+    expect(
+      screen.getByRole('dialog', { name: 'Preferences', hidden: true }),
+    ).toBeInTheDocument()
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Preferences › AI assistant',
+      }),
+    )
+    expect(screen.queryByRole('dialog', { name: 'AI connections' })).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('stores the number of rows for the AI and tells the production rule', async () => {
@@ -164,22 +190,6 @@ describe('PreferencesDialog', () => {
       ...DEFAULT_PREFERENCES,
       assistant: { ...DEFAULT_PREFERENCES.assistant, rows_for_ai: 250 },
     })
-  })
-
-  test('the Enter key in the API key field stores the key and does not close the dialog', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(<PreferencesDialog onClose={onClose} />)
-
-    await user.click(screen.getByRole('tab', { name: 'AI assistant' }))
-    await user.type(
-      screen.getByLabelText('API key of Anthropic'),
-      'sk-test{Enter}',
-    )
-
-    expect(commands.assistantKeySet).toHaveBeenCalledWith('sk-test')
-    expect(preferencesSave).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('applies the theme, the density, and the layout on Save', async () => {

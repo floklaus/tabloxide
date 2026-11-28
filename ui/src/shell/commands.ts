@@ -355,10 +355,10 @@ export function buildCommands(): Command[] {
     },
     {
       id: 'connections.ai',
-      label: 'AI: API key and model…',
+      label: 'Manage AI connections…',
       group: 'Connections',
       isEnabled: always,
-      run: () => shell().openPreferences('assistant'),
+      run: () => shell().openDialog('ai-connections'),
     },
     {
       id: 'connections.git',

@@ -241,7 +241,7 @@ describe('menu bar', () => {
         .map((item) => item.textContent),
     ).toEqual([
       'Manage connections…',
-      'API key and model…',
+      'Manage AI connections…',
       'Show the Git view',
     ])
   })
@@ -259,16 +259,28 @@ describe('menu bar', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  test('Connections › API key and model opens the preferences on the tab "AI assistant"', async () => {
+  test('Connections › Manage AI connections opens the AI connections, and their path opens the preferences on the tab "AI assistant"', async () => {
     const user = renderShell()
 
     const menu = await openMenu(user, 'Connections')
-    await user.click(within(menu).getByRole('menuitem', { name: /API key/ }))
+    await user.click(
+      within(menu).getByRole('menuitem', { name: /Manage AI connections/ }),
+    )
+
+    const connections = await screen.findByRole('dialog', {
+      name: 'AI connections',
+    })
+    await user.click(
+      within(connections).getByRole('button', {
+        name: 'Preferences › AI assistant',
+      }),
+    )
 
     const dialog = await screen.findByRole('dialog', { name: 'Preferences' })
     expect(
       within(dialog).getByRole('tab', { name: 'AI assistant' }),
     ).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('dialog', { name: 'AI connections' })).toBeNull()
   })
 
   test('Connections › Show the Git view shows the Git view', async () => {

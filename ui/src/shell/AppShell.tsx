@@ -10,6 +10,7 @@ import { useAssistantStore } from '../assistant/assistantStore'
 import { resetCatalogs } from '../completion/catalogCache'
 import { useGitStore } from '../git/gitStore'
 import { usePlanStore } from '../plan/planStore'
+import { AiConnectionsDialog } from '../aiConnections/AiConnectionsDialog'
 import { PreferencesDialog } from '../preferences/PreferencesDialog'
 import { usePreferencesStore } from '../preferences/preferencesStore'
 import { QueryEditor } from '../query/QueryEditor'
@@ -86,6 +87,14 @@ function Dialogs() {
       {dialog === 'palette' && <CommandPalette />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {dialog === 'layout' && <LayoutEditor onClose={close} />}
+      {dialog === 'ai-connections' && (
+        <AiConnectionsDialog
+          onClose={close}
+          onShowPreferences={() =>
+            useShellStore.getState().openPreferences('assistant')
+          }
+        />
+      )}
       <ConnectionEditor />
     </>
   )

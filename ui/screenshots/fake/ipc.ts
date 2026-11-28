@@ -1,5 +1,12 @@
 import type { Channel } from '@tauri-apps/api/core'
 import type { AskRequest_Serialize, AssistantEvent } from '../../src/bindings'
+import {
+  aiConnectionDelete,
+  aiConnectionSave,
+  aiConnectionsLoad,
+  aiConnectionTest,
+  assistantModels,
+} from './aiConnections'
 import { ask } from './assistant'
 import {
   commitDiff,
@@ -97,11 +104,11 @@ const HANDLERS: Record<string, Handler> = {
   ui_state_load: () => uiState(),
   ui_state_save: () => ok,
   assistant_status: () => ({ has_key: true }),
-  assistant_models: () => ({
-    status: 'ready',
-    is_from_cache: true,
-    list: { models: [], fetched_at_secs: 1_764_150_000, new_ids: [] },
-  }),
+  assistant_models: (args) => assistantModels(args as never),
+  ai_connections_load: () => aiConnectionsLoad(),
+  ai_connection_save: (args) => aiConnectionSave(args as never),
+  ai_connection_delete: (args) => aiConnectionDelete(args as never),
+  ai_connection_test: (args) => aiConnectionTest(args as never),
   connection_test: (args) => ({
     status: 'connected',
     server: {

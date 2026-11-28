@@ -16,6 +16,8 @@ type ModalProps = {
   isWide?: boolean
   /** Shows a close button (×) in the header. The Escape key closes each dialog. */
   hasCloseButton?: boolean
+  /** A class for a dialog with its own width. */
+  className?: string
 }
 
 const FOCUSABLE = [
@@ -59,6 +61,7 @@ export function Modal({
   children,
   isWide = false,
   hasCloseButton = false,
+  className = '',
 }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -89,7 +92,7 @@ export function Modal({
     >
       <div
         ref={panelRef}
-        className={isWide ? 'modal modal--wide' : 'modal'}
+        className={`modal ${isWide ? 'modal--wide' : ''} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

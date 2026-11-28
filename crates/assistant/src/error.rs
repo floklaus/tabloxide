@@ -46,7 +46,7 @@ impl AssistantError {
     pub fn missing_key() -> Self {
         Self::new(
             AssistantErrorKind::MissingKey,
-            "No API key is stored. Enter the API key in the preferences.",
+            "No API key is stored. Enter the API key in the AI connections.",
         )
     }
 }

@@ -6,10 +6,10 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { ApiKeyField } from '../assistant/ApiKeyField'
+import { AiConnectionSummary } from '../aiConnections/AiConnectionSummary'
 import { UpdateSettings } from '../updates/UpdateSettings'
 import { useAssistantStore } from '../assistant/assistantStore'
-import type { AssistantModel, ConfirmRule, Environment } from '../bindings'
+import type { ConfirmRule, Environment } from '../bindings'
 import { Modal } from '../connections/Modal'
 import { allLayouts, useShellStore } from '../shell/shellStore'
 import { useThemeStore } from '../theme/themeStore'
@@ -70,13 +70,6 @@ const CONFIRM_RULES: { value: ConfirmRule; label: string }[] = [
   { value: 'never', label: 'Never' },
   { value: 'risky', label: 'Before a destructive statement' },
   { value: 'always', label: 'Before each run' },
-]
-
-const MODELS: { value: AssistantModel; label: string }[] = [
-  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
-  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (lower cost)' },
-  { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (lowest cost)' },
-  { value: 'claude-fable-5-2', label: 'Claude Fable 5.2 (highest cost)' },
 ]
 
 const TABS = [
@@ -278,30 +271,7 @@ export function PreferencesDialog({ onClose }: Props) {
               The assistant sends each request to the Claude API of Anthropic.
               The account of the API key pays for the requests.
             </p>
-            <div className="form__grid form__grid--two">
-              <label className="field">
-                <span className="field__label">Model</span>
-                <select
-                  value={draft.assistant.model}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      assistant: {
-                        ...draft.assistant,
-                        model: event.target.value as AssistantModel,
-                      },
-                    })
-                  }
-                >
-                  {MODELS.map((model) => (
-                    <option key={model.value} value={model.value}>
-                      {model.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <ApiKeyField />
-            </div>
+            <AiConnectionSummary />
             <div className="form__grid form__grid--two">
               <NumberField
                 label="Rows for “Ask about these rows”"
