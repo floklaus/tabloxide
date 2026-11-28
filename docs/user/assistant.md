@@ -149,6 +149,7 @@ The assistant writes in the query language of the connection of the tab. The str
 | --- | --- | --- |
 | PostgreSQL, DuckDB | SQL in the dialect of the engine | Schemas, tables, views, columns with their types, indexes, and constraints |
 | MongoDB | The MongoDB shell syntax of Tabloxide. Tabloxide runs no JavaScript. | Databases, collections, views, indexes, and validation rules. The fields of a collection come from a sample of 100 documents: their names and types, never a value. A collection can have more fields. The **Sent:** line tells you this. |
+| InfluxDB 3 | SQL in the dialect of InfluxDB 3. The guide tells the AI that this SQL only reads data, and that a statement needs a condition on the time. | Schemas, tables, and columns with their types. The type tells if a column is a tag, a field, or the time. InfluxDB has no indexes and no constraints. |
 | A different engine of a connector | Tabloxide has no guide for the language. The panel tells you that the answers can be less exact. | The catalog of the connector |
 
 **Insert** and **Replace in the editor** are only on a code block in the language of the tab. A block in a different language, for example SQL for a MongoDB tab, has only **Copy**. Before you insert or accept a statement, the block shows its risk, for example "Before you run it: The statement deletes all documents of the collection."

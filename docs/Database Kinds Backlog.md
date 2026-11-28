@@ -121,7 +121,7 @@ Most time-series engines have a table model and SQL, or a language of their own.
 | T2  | **Chart view.** A line chart for a result with a time column and number columns. The user selects the columns. The view reduces the points for a large result and says so.                | Must     | L    |
 | T3  | **Time range control.** A control that sets a start and an end time as parameters of a statement. It needs statement parameters, which the application does not have now.                 | Could    | L    |
 | T4  | **QuestDB through the PostgreSQL protocol.** Test the PostgreSQL adapter with QuestDB. Its catalog and its cancel are different.                                                          | Could    | M    |
-| T5  | **InfluxDB adapter.** Version 3 has SQL. Version 2 has the language Flux, and version 1 has InfluxQL. Decide the versions first (section 9).                                              | Should   | XL   |
+| T5  | **InfluxDB adapter.** Version 3 has SQL. Version 2 has the language Flux, and version 1 has InfluxQL. Built on 2026-11-28 as a connector for version 3 with SQL (`Connector Design.md`, section 11). Versions 1 and 2 are open. | Should   | XL   |
 | T6  | **Guardrails for time-series.** Risks: drop of a measurement or a hypertable, delete of a time range, a change of a retention rule.                                                       | Must     | S    |
 | T7  | **Prometheus (PromQL), read-only.** A metrics store with a query language of its own and an HTTP interface. It has no write statements.                                                   | Could    | L    |
 
@@ -169,7 +169,7 @@ An engine without a query language (V5, V9) does not fit the editor. Such an eng
 | 3   | **Extensions first, or native engines first.** Extensions of PostgreSQL give four kinds with little work, but only to users of PostgreSQL.                                                               | G1, T1, D1, V2 |
 | 4   | **The MongoDB query form:** the shell language with a JavaScript engine, or command documents in JSON.                                                                                                    | D2          |
 | 5   | **Engines without a query language:** a request editor, forms only, or no support.                                                                                                                        | V5, V9      |
-| 6   | **The InfluxDB versions.** Each version has a different language.                                                                                                                                         | T5          |
+| 6   | **The InfluxDB versions.** Each version has a different language. Decided on 2026-11-28: version 3 with SQL. | T5          |
 | 7   | **The assistant and data without a fixed structure.** Can the assistant send field names that come from a sample of documents?                                                                            | D6, D8      |
 | 8   | **Text to vector:** a service, a model on the machine, or not at all.                                                                                                                                     | V8          |
 | 9   | **The graph view:** a library for the drawing, and the limit of nodes.                                                                                                                                    | G5          |

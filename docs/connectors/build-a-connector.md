@@ -108,7 +108,7 @@ async fn main() -> Result<(), tabloxide_connector_sdk::ServeError> {
 }
 ```
 
-The MongoDB connector in `connectors/mongodb` of the Tabloxide repository is a complete example.
+The Tabloxide repository has two complete examples. The MongoDB connector in `connectors/mongodb` has a query language of its own. The InfluxDB 3 connector in `connectors/influxdb` uses SQL and reads its rows as a stream.
 
 ## 5. A connector in a different language
 

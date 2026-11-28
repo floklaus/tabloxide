@@ -6,6 +6,8 @@ Status on 2026-11-16: the product owner made the decisions of section 2. Section
 
 Status on 2026-11-25: the product owner decided that MongoDB is the first connector, and that the downloads come from tabloxide.org. Section 10 gives the design for MongoDB. It changes the sequence of the stages.
 
+Status on 2026-11-28: the product owner decided that the InfluxDB connector supports InfluxDB 3 with SQL. Section 11 gives its design.
+
 ## 1. Why connectors
 
 Each database engine needs a driver. A driver in the Tabloxide program makes the installer larger and the build longer for all users, also for the users who do not use that engine. DuckDB, for example, is a C++ library that the build compiles from source.
@@ -198,3 +200,80 @@ Only `find` and `aggregate` without `$out` and `$merge` give results that the gr
 - The workflow `website-sync.yml` copies the guide and `connector.proto` to the website repository on each change on `main`, and opens a pull request there. It writes `src/content/connectors/` and `public/connectors/v1/connector.proto`, and `source.json` with the commit and the version.
 - The website renders the guide at `https://tabloxide.org/connectors/build`. The signed index is not part of the sync. The maintainer adds it by hand after the signature.
 
+## 11. InfluxDB 3, the second connector
+
+The product owner made this decision on 2026-11-28: the InfluxDB connector supports InfluxDB 3 with SQL. It does not connect to InfluxDB 1 or 2. This closes decision 6 of `Database Kinds Backlog.md` for item T5.
+
+### 11.1 Why InfluxDB 3 and SQL
+
+Each InfluxDB version has a different query language: InfluxQL for version 1, Flux for version 2, and SQL for version 3. Flux is in maintenance mode, and InfluxDB 3 does not have it.
+
+The core knows SQL. Thus an InfluxDB 3 connection has each function of a SQL engine, without a change of the core. These functions are the statement split, the check of the risk, the history, the completion, the formatter, the charts, and the guide of the assistant. A connector for InfluxQL or Flux has a language that the core does not know. It gets the rule "ask before each run", and its statements do not go into the history.
+
+### 11.2 Transport
+
+- The connector uses Arrow Flight, a gRPC interface. Each InfluxDB 3 product has it: Core, Enterprise, and the cloud products. The HTTP query interface `/api/v3/query_sql` is only in Core and Enterprise, and it gives the columns of an empty result only in some formats.
+- One statement is one `DoGet` request. The ticket is a JSON text with the database, the statement, and the query type `sql`, as the client libraries of InfluxDB 3 send it.
+- The server sends the columns first, then batches of rows. The connector reads a batch only when a page needs it, thus the server stops while Tabloxide does not read.
+- A cancel drops the request. The server then stops the statement.
+- The query timeout is the limit for the start of a result: the columns and the first rows. After the start, the user decides when the next page comes. PostgreSQL and DuckDB have the same rule.
+- The connection timeout is the limit for the connection and for the first answer of the server.
+- The connector reads the product and the version from `/ping` on the same connection. A server without `/ping` gives the text "version not known".
+
+### 11.3 Connection settings
+
+| Field of the profile | Use |
+| --- | --- |
+| Host and port | The address of the server. The default port is 8181. A cloud product uses port 443. |
+| Database | The database of the connection. It is necessary, because each request names one database. |
+| Password | The token. The connector sends it as `authorization: Bearer <token>`. The form calls it "Token". |
+| User | Not used. The form does not show it. |
+| Extra parameters | None. The connector refuses a parameter. |
+
+The TLS modes have the meanings of the PostgreSQL `sslmode` values, as for each engine:
+
+| Mode | Behaviour |
+| --- | --- |
+| `disable` | A plain connection. |
+| `prefer` | TLS without a check of the certificate. If the TLS connection does not open, a plain connection. After a TLS connection is open, the connector does not use a plain connection. |
+| `require` | TLS without a check of the certificate. |
+| `verify-full` | TLS with a check of the certificate chain and of the host name. The trusted certificates are those of the operating system and the list of Mozilla. |
+
+Use `verify-full` for a cloud product. The modes `prefer` and `require` encrypt the connection, but they do not prove who the server is.
+
+### 11.4 Statements
+
+- The SQL of InfluxDB 3 is the SQL of Apache DataFusion. It only reads data: `SELECT`, `SHOW TABLES`, `SHOW COLUMNS`, and `EXPLAIN`. The server refuses `INSERT`, `UPDATE`, `DELETE`, and DDL. Data goes into InfluxDB with the line protocol, which this connector does not have.
+- A read-only connection refuses each statement that does not start with a read word, before the statement goes to the server.
+- A parse error of the server has a line and a column. The connector gives it as the position of the error.
+
+### 11.5 Results and catalog
+
+- A value is the text that Arrow writes for it. A time has the form `2026-11-28T16:13:20`. InfluxDB keeps times in UTC.
+- The schema `iox` has the tables of the user. A table is a measurement. The schemas `system` and `information_schema` are system schemas.
+- The columns come from `information_schema.columns`. For a measurement, the type has the role of the column after the type of the engine, for example `Dictionary(Int32, Utf8), tag`, `Float64, field`, or `Timestamp(ns), time`. The roles come from the table `system.influxdb_schema`. A server without that table gives only the types of the engine.
+- The tags and the time have the mark of a key column, because they identify a row.
+- "Show rows" of a measurement reads its newest rows: `ORDER BY time DESC`.
+
+### 11.6 Plans
+
+- `EXPLAIN` gives the logical plan and the physical plan as text. `EXPLAIN ANALYZE` runs the statement and gives the physical plan with the metrics of each step.
+- The connector reads the physical plan into the common form. A line of the text is a step, and the indent is the depth. A plan text with a line that is not a step has no common form, and the user gets the original text. A text value with a line break in the statement gives such a plan. The settings and the metrics of a step are its fields. The rows are `output_rows`, and the time of a step is `elapsed_compute`.
+- The plan has no cost and no row estimate, because DataFusion does not give them in this text.
+- Two hints: a table that the statement reads for all times ("No time range"), and a step that wrote data to disk.
+
+### 11.7 The application
+
+- The engine list has InfluxDB 3 as an official connector to download.
+- The form of the connection shows "Token" for the secret. It hides the user and the extra parameters.
+- The formatter uses the PostgreSQL dialect for InfluxDB, because the SQL of DataFusion follows it.
+- The guide of the assistant for SQL has a note for InfluxDB. The note says that SQL only reads, and that InfluxQL and Flux are not permitted. It also gives the roles of the columns, and it asks for a condition on `time` in each statement.
+
+### 11.8 Open points
+
+- **The default TLS mode.** A new connection has the mode `prefer`, as for each engine. The token is the full credential. Thus a person on the network who blocks TLS gets the token from the plain connection. A default of `require` for this engine prevents this, but a local server without TLS then needs a change of the mode. The product owner decides.
+- **The first release.** The tag `connector-influxdb-v0.1.0` builds the packages. The signed index needs the signature of the product owner, as for MongoDB.
+- **The cloud products.** The tests use InfluxDB 3 Core in Docker. InfluxDB 3 Enterprise, Cloud Serverless, Cloud Dedicated, and Clustered use the same interface, but no test proves them.
+- **The list of databases.** A connection reads one database. A list of the databases of a server needs the HTTP interface of Core and Enterprise.
+- **InfluxDB 1 and 2.** A connector with InfluxQL through the version 1 query interface can connect to them. It needs InfluxQL in the core for the full functions.
+- **Writes.** The line protocol is not in the scope.

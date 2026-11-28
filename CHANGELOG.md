@@ -44,13 +44,25 @@ The section `Unreleased` collects the changes after the last release. Before you
 ### Database connections
 
 - **Connections › Manage connections…** opens the database connections in a dialog. The dialog has the same form as the AI connections: the list at the left side and the selected connection at the right side.
-- The list shows the connections in groups by environment. Each connection has the mark of its database engine (PostgreSQL, DuckDB, or MongoDB), its server or file, and the state of its last test. The mark **This tab** shows the connection of the current tab.
+- The list shows the connections in groups by environment. Each connection has the mark of its database engine (PostgreSQL, DuckDB, MongoDB, or InfluxDB), its server or file, and the state of its last test. The mark **This tab** shows the connection of the current tab.
 - The right side shows the form of the connection with its actions: **Use in the current tab**, **Test**, **Duplicate**, and **Delete**. The connection of the current tab also has **Disconnect the current tab** and **Read the schema again**.
 - **Add a connection** shows the form for a new connection in the dialog. **Test all connections** tests each connection.
 - The left tool strip does not have the button **Connections** now. The side view and the detail tab of a connection do not exist now.
 - The AI connections show the mark of the AI service before each connection.
 - The Schema view of a tab without a connection shows the select box **Select a connection**. Its menu is the connection menu of the title bar, and a selection connects the tab.
 - A selection in a connection menu opens a tab if the editor has no tab.
+
+### InfluxDB 3
+
+- The engine list has the connector **InfluxDB 3**. It connects to InfluxDB 3 with SQL. It does not connect to InfluxDB 1 or 2.
+- A connection has a host, a port, one database, and a token. The form shows **Token** for the secret, and no user.
+- The four TLS modes work as for PostgreSQL. **Verify full** verifies the certificate of the server.
+- Statements run with the functions of a SQL engine: the check before a destructive statement, the history, the completion, the formatter, and the charts. A large result comes in pages, and you can cancel a statement.
+- The schema view shows the tables of the database. The type of a column has its role: tag, field, or time. **Show rows** reads the newest rows.
+- **Explain** and **Explain and measure** show the plan of a statement as steps. A hint marks a table that the statement reads for all times.
+- The AI assistant knows that the SQL of InfluxDB only reads data, and it adds a condition on the time.
+- The connector does not write data, and a connection reads one database.
+- `docs/user/influxdb.md` describes the connection.
 
 ### Connections menu
 
@@ -85,7 +97,7 @@ This is the first release.
 - A workspace is a folder with your SQL files. The file `tabloxide.toml` in that folder holds the connection definitions without passwords.
 - You can add, edit, duplicate, delete, and test connections.
 - PostgreSQL and DuckDB are built in. A DuckDB connection opens a database file, or a database in memory.
-- Other engines come as connectors. MongoDB is the first connector. See **Connectors and MongoDB**.
+- Other engines come as connectors. MongoDB is the first connector, and InfluxDB 3 is the second one. See **Connectors and MongoDB** and **InfluxDB 3**.
 - A password is in the credential store of the operating system, or it comes from an environment variable.
 - A connection has an environment: development, staging, or production. The run controls show the environment.
 - A connection can be read-only.
@@ -184,6 +196,7 @@ This is the first release.
 
 ### Navigation
 
+- A scrollbar has its own space in each scroll area. Before, a scrollbar on Linux and macOS was on top of the content, and it could cover a control at the edge, for example the close button of the chart settings.
 - A menu bar with the menus File, Connections, Git, View, and Help.
 - The title bar shows the project, the connection of the active tab, and the Git branch. Each of them opens a menu to switch the project, the connection, or the branch.
 - The connection menu groups the connections by environment, with a coloured mark for each environment and the engine of each connection. The branch menu shows the time of the last commit of each branch, and the remote branches. A remote branch switches to a new local branch that tracks it.
@@ -196,7 +209,6 @@ This is the first release.
 - A compact density makes the controls and the rows of the result grid smaller.
 - The preferences have tabs. They show the themes as cards with a preview, and have the density and the layout.
 - The layout editor makes, changes, renames, and deletes custom layouts. The results can be below the editor, beside it, or a tab in the editor. The assistant can be below the editor. The sidebar can be on the right.
-- A scrollbar has its own space in each scroll area. Before, a scrollbar on Linux and macOS was on top of the content, and it could cover a control at the edge, for example the close button of the chart settings.
 
 ### Keyboard and accessibility
 
