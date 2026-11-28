@@ -27,6 +27,21 @@ const SQL_GUIDE: &str = "Query language: SQL in the dialect of {engine}. Put eac
 statement in a code block with the tag `sql`. A plan from EXPLAIN without ANALYZE has \
 estimates only. Say so when a conclusion needs measured times.";
 
+/// The start of the name of the InfluxDB engine, for example `InfluxDB 3`.
+const INFLUXDB: &str = "InfluxDB";
+
+/// What is special about the SQL of InfluxDB 3. Without it, an answer can have
+/// InfluxQL, Flux, or a statement that writes.
+const INFLUXDB_NOTE: &str = " InfluxDB 3 uses the SQL of Apache DataFusion, and SQL only \
+reads data: write SELECT, SHOW TABLES, SHOW COLUMNS, and EXPLAIN. Do not write INSERT, \
+UPDATE, DELETE, or DDL, and do not write InfluxQL or Flux. A table is a measurement. \
+Each table has the column `time`. In the schema, a column whose type ends with `tag` is \
+a tag, and one whose type ends with `field` is a field. The tags and the time identify \
+a row. Give each statement a condition on `time`, for example \
+`WHERE time >= now() - INTERVAL '1 hour'`, because a statement without one reads all \
+data of the table. Use `date_bin(INTERVAL '5 minutes', time)` to group by time \
+intervals. Put a name with capital letters or special characters in double quotes.";
+
 /// The guide of the MongoDB syntax of Tabloxide. The application runs no JavaScript,
 /// so the assistant must not write it.
 const MONGODB_GUIDE: &str = "Query language: the MongoDB shell syntax of Tabloxide, \
@@ -225,6 +240,9 @@ asks for, say so, and give the nearest chart that they can give.";
 #[must_use]
 pub fn language_guide(language: QueryLanguage, engine: &str) -> String {
     match language {
+        QueryLanguage::Sql if engine.starts_with(INFLUXDB) => {
+            SQL_GUIDE.replace("{engine}", engine) + INFLUXDB_NOTE
+        }
         QueryLanguage::Sql => SQL_GUIDE.replace("{engine}", engine),
         QueryLanguage::MongodbShell => MONGODB_GUIDE.to_owned(),
         QueryLanguage::Unknown => GENERAL_GUIDE.replace("{engine}", engine),
@@ -551,6 +569,19 @@ mod tests {
         assert!(other.contains("Tabloxide has no guide"));
         assert!(other.contains("syntax of Neo4j"));
         assert!(other.contains("the tag `text`"));
+    }
+
+    #[test]
+    fn the_guide_of_influxdb_tells_what_is_special_about_its_sql() {
+        let influx = language_guide(QueryLanguage::Sql, "InfluxDB 3");
+        let postgres = language_guide(QueryLanguage::Sql, "PostgreSQL");
+
+        assert!(influx.starts_with("Query language: SQL in the dialect of InfluxDB 3."));
+        assert!(influx.contains("the tag `sql`"));
+        assert!(influx.contains("only reads data"));
+        assert!(influx.contains("do not write InfluxQL or Flux"));
+        assert!(influx.contains("a condition on `time`"));
+        assert!(!postgres.contains("InfluxDB"));
     }
 
     #[test]

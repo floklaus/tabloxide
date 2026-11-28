@@ -1,4 +1,10 @@
-import { siAnthropic, siDuckdb, siMongodb, siPostgresql } from 'simple-icons'
+import {
+  siAnthropic,
+  siDuckdb,
+  siInfluxdb,
+  siMongodb,
+  siPostgresql,
+} from 'simple-icons'
 import type { AiProvider } from '../bindings'
 import { Icon } from '../shell/icons'
 
@@ -13,6 +19,7 @@ const ENGINE_MARKS: Record<string, Mark | undefined> = {
   postgres: siPostgresql,
   duckdb: siDuckdb,
   mongodb: siMongodb,
+  influxdb: siInfluxdb,
 }
 
 const AI_MARKS: Record<AiProvider, Mark> = {

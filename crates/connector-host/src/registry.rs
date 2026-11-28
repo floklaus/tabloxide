@@ -52,19 +52,30 @@ pub enum EngineSource {
 /// The official connectors. The application knows them without a network request, so
 /// that the engine list can show them before the user agrees to a download.
 fn official_connectors() -> Vec<EngineInfo> {
-    vec![EngineInfo {
-        engine: Engine::new("mongodb"),
-        display_name: "MongoDB".to_owned(),
-        language: tabloxide_core::QueryLanguage::MongodbShell,
-        default_port: Some(27017),
-        capabilities: tabloxide_core::Capabilities {
-            cancel: true,
-            unix_socket: false,
-            file_database: false,
-            explain_plan: false,
-            measured_plan: false,
+    // The capabilities are those of the manifest. A connector that runs tells more.
+    let capabilities = tabloxide_core::Capabilities {
+        cancel: true,
+        unix_socket: false,
+        file_database: false,
+        explain_plan: false,
+        measured_plan: false,
+    };
+    vec![
+        EngineInfo {
+            engine: Engine::new("mongodb"),
+            display_name: "MongoDB".to_owned(),
+            language: tabloxide_core::QueryLanguage::MongodbShell,
+            default_port: Some(27017),
+            capabilities,
         },
-    }]
+        EngineInfo {
+            engine: Engine::new("influxdb"),
+            display_name: "InfluxDB 3".to_owned(),
+            language: tabloxide_core::QueryLanguage::Sql,
+            default_port: Some(8181),
+            capabilities,
+        },
+    ]
 }
 
 /// One engine that the application can use now.
@@ -398,11 +409,17 @@ mod tests {
 
         let list = registry(dir.path(), None).list();
 
+        let to_download: Vec<&str> = list
+            .iter()
+            .filter(|entry| entry.source == EngineSource::Available)
+            .map(|entry| entry.info.engine.as_str())
+            .collect();
         assert_eq!(
-            list.len(),
-            2,
+            to_download,
+            ["influxdb"],
             "MongoDB is installed, so it is not in the list to download"
         );
+        assert_eq!(list.len(), 3);
         assert_eq!(list[0].source, EngineSource::BuiltIn);
         assert_eq!(list[1].info.engine.as_str(), "mongodb");
         assert!(matches!(
@@ -431,7 +448,9 @@ mod tests {
 
         let list = registry(installed.path(), Some(development.path())).list();
 
-        assert_eq!(list.len(), 2);
+        // The built-in engine, the development connector, and InfluxDB to download.
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[2].source, EngineSource::Available);
         assert!(
             matches!(&list[1].source, EngineSource::Development { version, .. } if version == "0.0.1")
         );

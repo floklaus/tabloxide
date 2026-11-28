@@ -1,10 +1,14 @@
 import { format } from 'sql-formatter'
 import type { Engine } from '../bindings'
 
-/** The SQL dialect of the formatter for each database engine. */
+/**
+ * The SQL dialect of the formatter for each database engine. InfluxDB 3 uses the SQL
+ * of Apache DataFusion, which follows the syntax of PostgreSQL.
+ */
 const LANGUAGES: Record<string, 'postgresql' | 'duckdb'> = {
   postgres: 'postgresql',
   duckdb: 'duckdb',
+  influxdb: 'postgresql',
 }
 
 export type FormatResult =

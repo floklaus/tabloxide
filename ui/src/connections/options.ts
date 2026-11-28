@@ -31,6 +31,13 @@ export const SECRET_OPTIONS: Option<SecretKind>[] = [
   { value: 'none', label: 'No password' },
 ]
 
+/** The sources of a secret, with the word for the secret of the engine. */
+export function secretOptions(secretWord: string): Option<SecretKind>[] {
+  return SECRET_OPTIONS.map((option) =>
+    option.value === 'none' ? { ...option, label: `No ${secretWord}` } : option,
+  )
+}
+
 export function environmentLabel(environment: Environment): string {
   return (
     ENVIRONMENT_OPTIONS.find((option) => option.value === environment)?.label ??

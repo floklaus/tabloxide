@@ -37,6 +37,16 @@ export type ConnectionDraft = {
 
 /** The engine with its own fields in the form. */
 export const MONGODB: Engine = 'mongodb'
+/**
+ * InfluxDB 3 has a token and no user. The token is the secret of the connection,
+ * and the connector has no extra parameters.
+ */
+export const INFLUXDB: Engine = 'influxdb'
+
+/** `true` if the secret of a connection of the engine is a token, without a user. */
+export function hasToken(engine: Engine): boolean {
+  return engine === INFLUXDB
+}
 const AUTH_SOURCE_PARAM = 'authSource'
 const SRV_PARAM = 'srv'
 
@@ -218,7 +228,9 @@ export function toProfile(draft: ConnectionDraft): DraftResult {
     draft.queryTimeoutSecs.trim() === ''
       ? undefined
       : parseInteger(draft.queryTimeoutSecs)
-  const params = parseParams(draft.params)
+  // The form does not show the parameters of a token engine. Thus their text
+  // cannot stop a save.
+  const params = hasToken(draft.engine) ? {} : parseParams(draft.params)
 
   const issues: ValidationIssue[] = [
     port === null ? { field: 'port', message: 'Enter a number.' } : null,
@@ -261,7 +273,7 @@ export function toProfile(draft: ConnectionDraft): DraftResult {
       host: draft.host.trim(),
       port,
       database: draft.database.trim(),
-      user: draft.user.trim(),
+      user: hasToken(draft.engine) ? '' : draft.user.trim(),
       tls_mode: draft.tlsMode,
       connect_timeout_secs: connectTimeout,
       secret: toSecret(draft),

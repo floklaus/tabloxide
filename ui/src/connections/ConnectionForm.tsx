@@ -10,6 +10,7 @@ import {
 import { Field } from './Field'
 import {
   MONGODB,
+  hasToken,
   isFileEngine,
   issueFor,
   toDraft,
@@ -22,7 +23,7 @@ import { ConnectorDownloadDialog } from '../engines/ConnectorDownloadDialog'
 import { findEngine, useEngineStore } from '../engines/engineStore'
 import { InstallFromFile } from '../engines/InstallFromFile'
 import { EngineSelect, INSTALL_FROM_FILE } from './EngineSelect'
-import { ENVIRONMENT_OPTIONS, SECRET_OPTIONS, TLS_OPTIONS } from './options'
+import { ENVIRONMENT_OPTIONS, TLS_OPTIONS, secretOptions } from './options'
 import { TestResult } from './TestResult'
 
 type ConnectionFormProps = {
@@ -116,6 +117,10 @@ export function ConnectionForm({
   const error = (field: string) => issueFor(issues, field)
   const isFile = isFileEngine(draft.engine)
   const isMongo = draft.engine === MONGODB
+  // InfluxDB 3 has a token and no user.
+  const usesToken = hasToken(draft.engine)
+  const secretWord = usesToken ? 'token' : 'password'
+  const secretLabel = usesToken ? 'Token' : 'Password'
   const hasSocket =
     findEngine(draft.engine)?.info.capabilities.unixSocket ??
     draft.engine === 'postgres'
@@ -202,19 +207,21 @@ export function ConnectionForm({
                   <input {...props} type="text" {...text('database')} />
                 )}
               </Field>
-              <Field
-                label={isMongo ? 'User (optional)' : 'User'}
-                error={error('user')}
-              >
-                {(props) => (
-                  <input
-                    {...props}
-                    type="text"
-                    autoComplete="off"
-                    {...text('user')}
-                  />
-                )}
-              </Field>
+              {!usesToken && (
+                <Field
+                  label={isMongo ? 'User (optional)' : 'User'}
+                  error={error('user')}
+                >
+                  {(props) => (
+                    <input
+                      {...props}
+                      type="text"
+                      autoComplete="off"
+                      {...text('user')}
+                    />
+                  )}
+                </Field>
+              )}
             </>
           )}
         </div>
@@ -294,10 +301,10 @@ export function ConnectionForm({
         {!isFile && (
           <>
             <div className="form__grid">
-              <Field label="Password source" error={error('secret')}>
+              <Field label={`${secretLabel} source`} error={error('secret')}>
                 {(props) => (
                   <select {...props} {...text('secretKind')}>
-                    {SECRET_OPTIONS.map((option) => (
+                    {secretOptions(secretWord).map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
@@ -307,11 +314,11 @@ export function ConnectionForm({
               </Field>
               {draft.secretKind === 'keychain' && (
                 <Field
-                  label="Password"
+                  label={secretLabel}
                   hint={
                     isNew
                       ? undefined
-                      : 'Leave this field empty to keep the stored password.'
+                      : `Leave this field empty to keep the stored ${secretWord}.`
                   }
                 >
                   {(props) => (
@@ -363,15 +370,17 @@ export function ConnectionForm({
                 </Field>
                 {queryTimeoutField}
               </div>
-              <Field
-                label="Extra parameters"
-                error={error('params')}
-                hint="One parameter on each line as name=value."
-              >
-                {(props) => (
-                  <textarea {...props} rows={3} {...text('params')} />
-                )}
-              </Field>
+              {!usesToken && (
+                <Field
+                  label="Extra parameters"
+                  error={error('params')}
+                  hint="One parameter on each line as name=value."
+                >
+                  {(props) => (
+                    <textarea {...props} rows={3} {...text('params')} />
+                  )}
+                </Field>
+              )}
             </details>
           </>
         )}

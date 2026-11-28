@@ -13,6 +13,7 @@ const KNOWN_LABELS: Record<string, string> = {
   postgres: 'PostgreSQL',
   duckdb: 'DuckDB',
   mongodb: 'MongoDB',
+  influxdb: 'InfluxDB 3',
 }
 
 /** The languages of the known engines, for the same cases. */
@@ -20,6 +21,7 @@ const KNOWN_LANGUAGES: Record<string, QueryLanguage_Serialize> = {
   postgres: 'sql',
   duckdb: 'sql',
   mongodb: 'mongodb-shell',
+  influxdb: 'sql',
 }
 
 const capabilities = (fileDatabase: boolean, unixSocket: boolean) => ({
@@ -62,6 +64,16 @@ export const DEFAULT_ENGINES: EngineEntry_Serialize[] = [
       language: 'mongodb-shell',
       defaultPort: 27017,
       capabilities: { ...capabilities(false, false), explainPlan: true },
+    },
+    source: { type: 'available' },
+  },
+  {
+    info: {
+      engine: 'influxdb',
+      displayName: 'InfluxDB 3',
+      language: 'sql',
+      defaultPort: 8181,
+      capabilities: capabilities(false, false),
     },
     source: { type: 'available' },
   },
