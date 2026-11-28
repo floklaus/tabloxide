@@ -6,8 +6,8 @@ mod error;
 mod state;
 
 use commands::{
-    app, assistant, assistant_models, connections, console, engines, files, git, images, local,
-    plan, queries, schema, sessions, updates, workspace,
+    ai_connections, app, assistant, connections, console, engines, files, git, images, local, plan,
+    queries, schema, sessions, updates, workspace,
 };
 use tauri::Manager;
 use tauri_specta::{Builder, ErrorHandlingMode, collect_commands};
@@ -95,7 +95,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
             assistant::assistant_ask,
             assistant::assistant_cancel,
             assistant::assistant_explain,
-            assistant_models::assistant_models,
+            ai_connections::assistant_models,
+            ai_connections::ai_connections_load,
+            ai_connections::ai_connection_save,
+            ai_connections::ai_connection_delete,
+            ai_connections::ai_connection_test,
         ])
 }
 

@@ -1,6 +1,6 @@
 //! The interface to an AI service. It does not depend on one service.
 
-use crate::{ActionContext, AssistantError};
+use crate::{ActionContext, AssistantError, ModelInfo};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tabloxide_core::Secret;
@@ -118,6 +118,26 @@ pub struct ChatRequest {
     pub effort: Effort,
     pub system: Vec<SystemPart>,
     pub messages: Vec<ChatMessage>,
+    /// `false` if the model does not accept the effort setting. Then the request
+    /// does not send it.
+    pub has_effort: bool,
+    /// The maximum number of output tokens of the model. `None` if the service did
+    /// not give it. Then the request uses the limit of the application.
+    pub max_output_tokens: Option<u32>,
+}
+
+impl ChatRequest {
+    /// Sets the limits of the model from the list of models of the service. Without
+    /// `info`, the request stays as it is: it sends the effort setting and uses the
+    /// output limit of the application.
+    #[must_use]
+    pub fn for_model(mut self, info: Option<&ModelInfo>) -> Self {
+        if let Some(info) = info {
+            self.has_effort = info.features.effort;
+            self.max_output_tokens = info.max_output_tokens;
+        }
+        self
+    }
 }
 
 /// Why the answer ended.

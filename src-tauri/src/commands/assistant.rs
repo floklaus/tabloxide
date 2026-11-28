@@ -1,7 +1,7 @@
 //! Commands of the AI assistant.
 
+use crate::commands::ai_connections::{RequestTarget, ai_store};
 use crate::commands::assistant_git::read_git_data;
-use crate::commands::assistant_models::clear_model_cache;
 use crate::commands::workspace::state_dir;
 use crate::error::CommandError;
 use crate::state::{AppState, SessionEntry, SessionId, blocking};
@@ -10,18 +10,15 @@ use specta::Type;
 use std::sync::{Arc, Mutex, PoisonError};
 use tabloxide_assistant::{
     AssistantError, AssistantErrorKind, ChatMessage, ChatOutcome, ChatProvider, Database,
-    ExplainRejection, MAX_DETAILED_RELATIONS, SchemaContext, SchemaCount, Task, TextSink,
-    chat_request, check_rows, collect_schema, explain_statement, plan_statement, plan_text,
-    read_relations, sent_summary,
+    ExplainRejection, MAX_DETAILED_RELATIONS, ModelInfo, SchemaContext, SchemaCount, Task,
+    TextSink, chat_request, check_rows, collect_schema, explain_statement, plan_statement,
+    plan_text, read_relations, sent_summary,
 };
 use tabloxide_core::{Environment, QueryError, QueryLanguage, QuerySession, Secret};
 use tabloxide_workspace::AssistantPreferences;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::sync::Notify;
-
-/// The name of the API key in the credential store of the operating system.
-pub(crate) const KEY_ENTRY: &str = "assistant:anthropic";
 
 /// Largest number of rows that the application reads from a plan.
 const MAX_PLAN_ROWS: usize = 5000;
@@ -106,16 +103,21 @@ pub enum ExplainResult {
 /// Tells if the application has an API key for the AI service.
 #[tauri::command]
 #[specta::specta]
-pub async fn assistant_status(state: State<'_, AppState>) -> Result<AssistantStatus, CommandError> {
-    let secrets = state.secrets();
-    let key = blocking(move || Ok(secrets.get_entry(KEY_ENTRY)?)).await?;
+pub async fn assistant_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AssistantStatus, CommandError> {
+    let store = ai_store(&app, &state)?;
+    let target = blocking(move || store.request_target()).await?;
     Ok(AssistantStatus {
-        has_key: key.is_some(),
+        has_key: target.is_some(),
     })
 }
 
-/// Stores the API key in the credential store of the operating system. It also
-/// removes the stored model list, because a different key can have different models.
+/// Stores the API key of the default AI connection in the credential store of the
+/// operating system. Without a connection, the application makes the first one. It
+/// also removes the stored model list, because a different key can have different
+/// models.
 #[tauri::command]
 #[specta::specta]
 pub async fn assistant_key_set(
@@ -127,21 +129,20 @@ pub async fn assistant_key_set(
     if key.expose().is_empty() {
         return Err(CommandError::internal("Enter an API key."));
     }
-    let secrets = state.secrets();
-    blocking(move || Ok(secrets.set_entry(KEY_ENTRY, &key)?)).await?;
-    clear_model_cache(&app, &state).await
+    let store = ai_store(&app, &state)?;
+    blocking(move || store.set_default_key(&key)).await
 }
 
-/// Removes the API key from the credential store, and the stored model list.
+/// Removes the API key of the default AI connection from the credential store, and
+/// the stored model list.
 #[tauri::command]
 #[specta::specta]
 pub async fn assistant_key_delete(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), CommandError> {
-    let secrets = state.secrets();
-    blocking(move || Ok(secrets.delete_entry(KEY_ENTRY)?)).await?;
-    clear_model_cache(&app, &state).await
+    let store = ai_store(&app, &state)?;
+    blocking(move || store.delete_default_key()).await
 }
 
 fn count(value: usize) -> u32 {
@@ -205,6 +206,8 @@ fn summary_of(request: &AskRequest, database: Option<&Database<'_>>) -> String {
 struct Ask<'a> {
     provider: &'a dyn ChatProvider,
     model: &'a str,
+    /// The data of the model from the list of the service, if the application has it.
+    info: Option<&'a ModelInfo>,
     task: Task,
     database: Option<&'a Database<'a>>,
     messages: &'a [ChatMessage],
@@ -214,7 +217,8 @@ struct Ask<'a> {
 impl Ask<'_> {
     /// Sends the conversation to the AI service.
     async fn send(&self, on_text: &mut TextSink<'_>) -> Result<ChatOutcome, AssistantError> {
-        let request = chat_request(self.model, self.task, self.database, self.messages)?;
+        let request =
+            chat_request(self.model, self.task, self.database, self.messages)?.for_model(self.info);
         self.provider.stream(&request, self.api_key, on_text).await
     }
 
@@ -254,11 +258,10 @@ async fn answer(
     state: &AppState,
     request: &AskRequest,
     preferences: &AssistantPreferences,
-    api_key: &Secret,
+    target: &RequestTarget,
     cancel: &Notify,
     on_event: &Channel<AssistantEvent>,
 ) -> Result<AskResult, CommandError> {
-    let model = preferences.model.id();
     // A task without the structure of the database does not read it.
     let session_id = request.session_id.filter(|_| request.task.uses_schema());
     // Rows go only from a connection that is not production, and only up to the
@@ -314,11 +317,12 @@ async fn answer(
     let provider = state.assistant();
     let ask = Ask {
         provider: provider.as_ref(),
-        model,
+        model: &target.model,
+        info: target.info.as_ref(),
         task: request.task,
         database: database.as_ref(),
         messages: &messages,
-        api_key,
+        api_key: &target.api_key,
     };
     Ok(ask.send_with_cancel(cancel, &on_part).await)
 }
@@ -349,8 +353,9 @@ async fn prepare_and_answer(
     cancel: &Notify,
     on_event: &Channel<AssistantEvent>,
 ) -> Result<AskResult, CommandError> {
-    let secrets = state.secrets();
-    let Some(api_key) = blocking(move || Ok(secrets.get_entry(KEY_ENTRY)?)).await? else {
+    // A new conversation uses the default AI connection and its default model.
+    let store = ai_store(app, state)?;
+    let Some(target) = blocking(move || store.request_target()).await? else {
         return Ok(AskResult::Failed {
             error: AssistantError::missing_key(),
         });
@@ -361,7 +366,7 @@ async fn prepare_and_answer(
         state,
         request,
         &preferences.assistant,
-        &api_key,
+        &target,
         cancel,
         on_event,
     )
@@ -507,6 +512,7 @@ mod tests {
         let ask = Ask {
             provider,
             model: "claude-opus-5-5",
+            info: None,
             task: Task::Sql,
             database: Some(&database),
             messages,
@@ -687,7 +693,11 @@ mod tests {
             state,
             request,
             &AssistantPreferences::default(),
-            &Secret::new("key"),
+            &RequestTarget {
+                api_key: Secret::new("key"),
+                model: "claude-opus-5-5".to_owned(),
+                info: None,
+            },
             &Notify::new(),
             &channel,
         )

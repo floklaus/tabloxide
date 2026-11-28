@@ -44,6 +44,10 @@ pub enum WorkspaceError {
     #[error("The local state database failed: {0}")]
     Database(String),
 
+    /// The message is a complete sentence for the user.
+    #[error("{0}")]
+    InvalidAiConnection(String),
+
     #[error(transparent)]
     Secret(#[from] crate::secrets::SecretError),
 }

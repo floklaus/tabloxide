@@ -51,6 +51,7 @@ fn model_from(entry: &Value) -> Option<ModelInfo> {
         features: ModelFeatures {
             thinking: is_supported(&capabilities["thinking"]),
             image_input: is_supported(&capabilities["image_input"]),
+            effort: is_supported(&capabilities["effort"]),
         },
     })
 }
@@ -143,6 +144,7 @@ mod tests {
                 "image_input": { "supported": true },
                 "thinking": { "supported": true, "types": { "adaptive": { "supported": true } } },
                 "structured_outputs": { "supported": true },
+                "effort": { "supported": true, "max": { "supported": true } },
             },
         })
     }
@@ -157,8 +159,25 @@ mod tests {
             features: ModelFeatures {
                 thinking: true,
                 image_input: true,
+                effort: true,
             },
         }
+    }
+
+    #[test]
+    fn a_model_without_the_effort_capability_has_no_effort_feature() {
+        let entry = json!({
+            "id": "claude-haiku-4-5",
+            "capabilities": {
+                "thinking": { "supported": true },
+                "effort": { "supported": false },
+            },
+        });
+
+        let model = model_from(&entry).unwrap();
+
+        assert!(model.features.thinking);
+        assert!(!model.features.effort);
     }
 
     #[test]

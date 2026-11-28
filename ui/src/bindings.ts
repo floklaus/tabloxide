@@ -237,11 +237,16 @@ export const commands = {
 	/**  Tells if the application has an API key for the AI service. */
 	assistantStatus: (options?: InvokeOptions) => typedError<AssistantStatus, CommandError>(__TAURI_INVOKE("assistant_status", undefined, options)),
 	/**
-	 *  Stores the API key in the credential store of the operating system. It also
-	 *  removes the stored model list, because a different key can have different models.
+	 *  Stores the API key of the default AI connection in the credential store of the
+	 *  operating system. Without a connection, the application makes the first one. It
+	 *  also removes the stored model list, because a different key can have different
+	 *  models.
 	 */
 	assistantKeySet: (key: string, options?: InvokeOptions) => typedError<null, CommandError>(__TAURI_INVOKE("assistant_key_set", { key }, options)),
-	/**  Removes the API key from the credential store, and the stored model list. */
+	/**
+	 *  Removes the API key of the default AI connection from the credential store, and
+	 *  the stored model list.
+	 */
 	assistantKeyDelete: (options?: InvokeOptions) => typedError<null, CommandError>(__TAURI_INVOKE("assistant_key_delete", undefined, options)),
 	/**
 	 *  Sends a conversation to the AI service. The answer text comes on `on_event`.
@@ -261,13 +266,28 @@ export const commands = {
 	 */
 	assistantExplain: (sessionId: number, sql: string, analyze: boolean, options?: InvokeOptions) => typedError<ExplainResult_Serialize, CommandError>(__TAURI_INVOKE("assistant_explain", { sessionId, sql, analyze }, options)),
 	/**
-	 *  Returns the models that the stored API key can use.
+	 *  Returns the models that the stored API key of a connection can use.
 	 * 
 	 *  The application keeps the last list for one day. `refresh` gets the list from
 	 *  the service before that time. If the service does not give the list, the result
 	 *  has the error and the last stored list.
 	 */
-	assistantModels: (refresh: boolean, options?: InvokeOptions) => typedError<ModelsResult_Serialize, CommandError>(__TAURI_INVOKE("assistant_models", { refresh }, options)),
+	assistantModels: (connectionId: string, refresh: boolean, options?: InvokeOptions) => typedError<ModelsResult_Serialize, CommandError>(__TAURI_INVOKE("assistant_models", { connectionId, refresh }, options)),
+	/**  Returns the AI connections. The result never has an API key. */
+	aiConnectionsLoad: (options?: InvokeOptions) => typedError<AiConnectionView_Serialize[], CommandError>(__TAURI_INVOKE("ai_connections_load", undefined, options)),
+	/**
+	 *  Adds an AI connection, or changes one. A connection with an empty identifier is
+	 *  new, and it needs an API key. For a stored connection, `api_key` replaces the
+	 *  stored key, and `None` keeps it.
+	 */
+	aiConnectionSave: (connection: AiConnection_Deserialize, apiKey: string | null, makeDefault: boolean, options?: InvokeOptions) => typedError<AiConnectionView_Serialize[], CommandError>(__TAURI_INVOKE("ai_connection_save", { connection, apiKey, makeDefault }, options)),
+	/**  Removes an AI connection, its API key, and its list of models. */
+	aiConnectionDelete: (id: string, options?: InvokeOptions) => typedError<AiConnectionView_Serialize[], CommandError>(__TAURI_INVOKE("ai_connection_delete", { id }, options)),
+	/**
+	 *  Tests an API key that the application did not store yet: it asks the service
+	 *  for the list of models. The command stores nothing.
+	 */
+	aiConnectionTest: (apiKey: string, options?: InvokeOptions) => typedError<ModelsResult_Serialize, CommandError>(__TAURI_INVOKE("ai_connection_test", { apiKey }, options)),
 };
 
 /* Types */
@@ -373,6 +393,75 @@ total_rows: number | null } |
  *  type names. This data has no rows.
  */
 { type: "result-columns"; columns: ResultColumn_Serialize[] };
+
+/**  One AI connection. */
+export type AiConnection = AiConnection_Serialize | AiConnection_Deserialize;
+
+/**  One AI connection as the UI shows it. It never has the API key. */
+export type AiConnectionView = AiConnectionView_Serialize | AiConnectionView_Deserialize;
+
+/**  One AI connection as the UI shows it. It never has the API key. */
+export type AiConnectionView_Deserialize = {
+	connection: AiConnection_Deserialize,
+	/**  `true` if the credential store has an API key for the connection. */
+	has_key: boolean,
+	/**  `true` for the connection of a new conversation. */
+	is_default: boolean,
+};
+
+/**  One AI connection as the UI shows it. It never has the API key. */
+export type AiConnectionView_Serialize = {
+	connection: AiConnection_Serialize,
+	/**  `true` if the credential store has an API key for the connection. */
+	has_key: boolean,
+	/**  `true` for the connection of a new conversation. */
+	is_default: boolean,
+};
+
+/**  One AI connection. */
+export type AiConnection_Deserialize = {
+	/**
+	 *  The identifier. A new connection has an empty identifier until the store
+	 *  gives it one.
+	 */
+	id: string,
+	name: string,
+	provider?: AiProvider,
+	/**  The identifiers of the models that the assistant shows. */
+	shown_models?: string[],
+	/**
+	 *  The model of a new conversation. `None` until the application has the first
+	 *  list of models of the service.
+	 */
+	default_model?: string | null,
+	/**  `true` if a model that is new in the list of the service shows automatically. */
+	show_new_models?: boolean,
+};
+
+/**  One AI connection. */
+export type AiConnection_Serialize = {
+	/**
+	 *  The identifier. A new connection has an empty identifier until the store
+	 *  gives it one.
+	 */
+	id: string,
+	name: string,
+	provider: AiProvider,
+	/**  The identifiers of the models that the assistant shows. */
+	shown_models: string[],
+	/**
+	 *  The model of a new conversation. `None` until the application has the first
+	 *  list of models of the service.
+	 */
+	default_model: string | null,
+	/**  `true` if a model that is new in the list of the service shows automatically. */
+	show_new_models: boolean,
+};
+
+/**  The AI services that the application can use. */
+export type AiProvider = 
+/**  The Claude API of Anthropic, with an API key. */
+"anthropic";
 
 /**  Name and version of the application. */
 export type AppInfo = {
@@ -1234,11 +1323,34 @@ export type Location = {
 };
 
 /**  The features of a model that the application uses. */
-export type ModelFeatures = {
+export type ModelFeatures = ModelFeatures_Serialize | ModelFeatures_Deserialize;
+
+/**  The features of a model that the application uses. */
+export type ModelFeatures_Deserialize = {
 	/**  The model can think before it answers. */
 	thinking: boolean,
 	/**  The model can read images. */
 	image_input: boolean,
+	/**
+	 *  The model accepts the effort setting of a request. A list that the
+	 *  application stored before this value existed has no value. Then it is `true`,
+	 *  because each model of that time accepted the setting.
+	 */
+	effort?: boolean,
+};
+
+/**  The features of a model that the application uses. */
+export type ModelFeatures_Serialize = {
+	/**  The model can think before it answers. */
+	thinking: boolean,
+	/**  The model can read images. */
+	image_input: boolean,
+	/**
+	 *  The model accepts the effort setting of a request. A list that the
+	 *  application stored before this value existed has no value. Then it is `true`,
+	 *  because each model of that time accepted the setting.
+	 */
+	effort: boolean,
 };
 
 /**
@@ -1262,7 +1374,7 @@ export type ModelInfo_Deserialize = {
 	context_tokens?: number | null,
 	/**  The maximum number of output tokens of one answer. */
 	max_output_tokens?: number | null,
-	features: ModelFeatures,
+	features: ModelFeatures_Deserialize,
 };
 
 /**
@@ -1280,7 +1392,7 @@ export type ModelInfo_Serialize = {
 	context_tokens: number | null,
 	/**  The maximum number of output tokens of one answer. */
 	max_output_tokens: number | null,
-	features: ModelFeatures,
+	features: ModelFeatures_Serialize,
 };
 
 /**  A list of models and the time when the application got it from the service. */

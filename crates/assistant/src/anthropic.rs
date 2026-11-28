@@ -128,16 +128,23 @@ pub(crate) fn request_body(request: &ChatRequest) -> Value {
             json!({ "role": role, "content": message.text })
         })
         .collect();
+    // An earlier model has a smaller output limit than the limit of the application.
+    let max_tokens = request
+        .max_output_tokens
+        .map_or(MAX_TOKENS, |limit| limit.min(MAX_TOKENS));
     // The request has no `thinking` field. Then each supported model selects itself
     // how much it thinks, and `effort` sets the depth.
     let mut body = json!({
         "model": request.model,
-        "max_tokens": MAX_TOKENS,
+        "max_tokens": max_tokens,
         "stream": true,
-        "output_config": { "effort": effort_text(request.effort) },
         "system": system,
         "messages": messages,
     });
+    // An earlier model refuses a request with the effort setting.
+    if request.has_effort {
+        body["output_config"] = json!({ "effort": effort_text(request.effort) });
+    }
     if supports_fallback(&request.model) {
         body["fallbacks"] = json!("default");
     }
@@ -382,6 +389,8 @@ mod tests {
                 ChatMessage::new(Role::Assistant, "two"),
                 ChatMessage::new(Role::User, "three"),
             ],
+            has_effort: true,
+            max_output_tokens: None,
         }
     }
 
@@ -416,6 +425,49 @@ mod tests {
         let body = request_body(&request("claude-haiku-5-5"));
 
         assert!(body.get("fallbacks").is_none());
+    }
+
+    fn info(max_output_tokens: Option<u32>, effort: bool) -> crate::ModelInfo {
+        crate::ModelInfo {
+            id: "claude-haiku-4-5".to_owned(),
+            display_name: "Claude Haiku 4.5".to_owned(),
+            created_at: None,
+            context_tokens: Some(200_000),
+            max_output_tokens,
+            features: crate::ModelFeatures {
+                thinking: true,
+                image_input: true,
+                effort,
+            },
+        }
+    }
+
+    #[test]
+    fn the_body_for_a_model_without_the_effort_setting_does_not_send_it() {
+        let request = request("claude-haiku-4-5").for_model(Some(&info(Some(64_000), false)));
+
+        let body = request_body(&request);
+
+        assert!(body.get("output_config").is_none());
+    }
+
+    #[test]
+    fn the_output_limit_is_the_smaller_one_of_the_model_and_the_application() {
+        let small = request("claude-haiku-4-5").for_model(Some(&info(Some(8_192), true)));
+        let large = request("claude-opus-5-5").for_model(Some(&info(Some(128_000), true)));
+        let unknown = request("claude-opus-5-5").for_model(Some(&info(None, true)));
+
+        assert_eq!(request_body(&small)["max_tokens"], json!(8_192));
+        assert_eq!(request_body(&large)["max_tokens"], json!(64_000));
+        assert_eq!(request_body(&unknown)["max_tokens"], json!(64_000));
+    }
+
+    #[test]
+    fn a_request_without_the_data_of_the_model_stays_as_it_is() {
+        let request = request("claude-opus-5-5").for_model(None);
+
+        assert!(request.has_effort);
+        assert_eq!(request.max_output_tokens, None);
     }
 
     const STREAM: &str = "\

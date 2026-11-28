@@ -136,6 +136,18 @@ pub async fn load_models(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stored_list_from_an_earlier_version_keeps_the_effort_setting() {
+        let text = r#"{"models":[{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5",
+            "created_at":null,"context_tokens":1000000,"max_output_tokens":128000,
+            "features":{"thinking":true,"image_input":true}}],
+            "fetched_at_secs":1800000000,"new_ids":[]}"#;
+
+        let list = ModelList::from_cache_text(text).unwrap();
+
+        assert!(list.models[0].features.effort);
+    }
     use crate::{AssistantErrorKind, ModelFeatures};
     use async_trait::async_trait;
     use std::sync::atomic::{AtomicUsize, Ordering};

@@ -3,6 +3,7 @@
 //! The database holds the query history, the open tabs of each workspace, and the
 //! preferences. It is never in the repository. Each query uses parameters.
 
+use crate::ai_connections::AiConnections;
 use crate::error::WorkspaceError;
 use crate::history::{HistoryEntry, HistoryStatus, NewHistoryEntry};
 use crate::preferences::Preferences;
@@ -14,6 +15,7 @@ use tabloxide_core::ConnectionId;
 
 const DATABASE_FILE_NAME: &str = "state.sqlite3";
 const PREFERENCES_KEY: &str = "preferences";
+const AI_CONNECTIONS_KEY: &str = "ai-connections";
 const GIT_DISABLED_PREFIX: &str = "git-disabled:";
 /// Cache entries have this prefix. Thus they cannot replace a setting.
 const CACHE_PREFIX: &str = "cache:";
@@ -374,6 +376,35 @@ impl LocalState {
             .normalized())
     }
 
+    /// Returns the AI connections. `None` if the application did not store them
+    /// yet, or if the stored text is not valid.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the database read fails.
+    pub fn load_ai_connections(&self) -> Result<Option<AiConnections>, WorkspaceError> {
+        let json = self.read_json(
+            "SELECT json FROM settings WHERE key = ?1",
+            AI_CONNECTIONS_KEY,
+        )?;
+        Ok(json.and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    /// Stores the AI connections. The API keys are not part of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the database write fails.
+    pub fn save_ai_connections(&self, connections: &AiConnections) -> Result<(), WorkspaceError> {
+        let json = serde_json::to_string(connections).map_err(db_error)?;
+        self.write_json(
+            "INSERT INTO settings (key, json) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET json = excluded.json",
+            AI_CONNECTIONS_KEY,
+            &json,
+        )
+    }
+
     /// Stores the preferences. Returns the stored values, each in its permitted range.
     ///
     /// # Errors
@@ -585,5 +616,25 @@ mod tests {
             .unwrap();
 
         assert_eq!(state.load_preferences().unwrap(), Preferences::default());
+    }
+
+    #[test]
+    fn the_ai_connections_stay_after_a_save_and_text_that_is_not_valid_gives_none() {
+        let state = LocalState::in_memory().unwrap();
+        assert_eq!(state.load_ai_connections().unwrap(), None);
+
+        let connections = AiConnections::first("claude-opus-5-5", &[]);
+        state.save_ai_connections(&connections).unwrap();
+        assert_eq!(state.load_ai_connections().unwrap(), Some(connections));
+
+        state
+            .write_json(
+                "INSERT INTO settings (key, json) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET json = excluded.json",
+                AI_CONNECTIONS_KEY,
+                "not json",
+            )
+            .unwrap();
+        assert_eq!(state.load_ai_connections().unwrap(), None);
     }
 }

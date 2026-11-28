@@ -349,6 +349,8 @@ pub fn chat_request(
         effort: task.effort(),
         system,
         messages,
+        has_effort: true,
+        max_output_tokens: None,
     })
 }
 

@@ -9,6 +9,7 @@
 //! - [`files`] reads and writes the files in the workspace folder.
 //! - [`WorkspaceWatcher`] reports changes that a different program made in the workspace folder.
 
+mod ai_connections;
 mod config;
 mod error;
 pub mod files;
@@ -20,6 +21,10 @@ mod secrets;
 mod watch;
 mod workspace;
 
+pub use ai_connections::{
+    AiConnection, AiConnections, AiProvider, FIRST_AI_CONNECTION_ID, FIRST_AI_CONNECTION_NAME,
+    FIRST_SHOWN_MODELS, MAX_AI_CONNECTION_NAME_CHARS, MAX_AI_CONNECTIONS,
+};
 pub use config::{CONFIG_FILE_NAME, WorkspaceConfig};
 pub use error::WorkspaceError;
 pub use files::FileEntry;

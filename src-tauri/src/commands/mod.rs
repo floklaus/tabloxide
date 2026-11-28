@@ -1,9 +1,9 @@
 //! Tauri commands. Each command is a thin layer. Business logic is in the `crates/` libraries.
 
+pub mod ai_connections;
 pub mod app;
 pub mod assistant;
 pub mod assistant_git;
-pub mod assistant_models;
 pub mod connections;
 pub mod console;
 pub mod engines;

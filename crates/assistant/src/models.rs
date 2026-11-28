@@ -13,6 +13,15 @@ pub struct ModelFeatures {
     pub thinking: bool,
     /// The model can read images.
     pub image_input: bool,
+    /// The model accepts the effort setting of a request. A list that the
+    /// application stored before this value existed has no value. Then it is `true`,
+    /// because each model of that time accepted the setting.
+    #[serde(default = "yes")]
+    pub effort: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// One model that an AI service has. A service does not give each value. Then the
