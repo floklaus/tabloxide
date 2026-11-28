@@ -11,6 +11,14 @@ import {
 } from 'react'
 import { ContextMenu, type ContextMenuState } from '../view/ContextMenu'
 import { graphCellText } from '../views/graph/graphModel'
+import { CellEditor, type EditMove } from './editing/CellEditor'
+import { cellValue, isCellChanged, isRowDeleted } from './editing/editModel'
+import {
+  cellMenuItems,
+  deleteLabel,
+  toggleDeleted,
+  type GridEditing,
+} from './editing/gridEditing'
 import {
   isRightAligned,
   nextSort,
@@ -64,6 +72,8 @@ type Props = {
    * can select columns, and a column header has a menu.
    */
   columnActions?: ColumnAction[]
+  /** With this, the user can change cells and delete rows. */
+  editing?: GridEditing
 }
 
 async function copyText(text: string): Promise<void> {
@@ -99,7 +109,14 @@ function startResize(
 }
 
 export function ResultGrid(props: Props) {
-  const { columns, rows, hasMore, onNeedMore, columnActions = [] } = props
+  const {
+    columns,
+    rows,
+    hasMore,
+    onNeedMore,
+    columnActions = [],
+    editing,
+  } = props
   const scrollRef = useRef<HTMLDivElement>(null)
   /** The columns that the user selected for a column action. */
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set())
@@ -109,6 +126,25 @@ export function ResultGrid(props: Props) {
   const [widths, setWidths] = useState<Record<number, number>>({})
   const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set())
   const [selected, setSelected] = useState<CellPosition | null>(null)
+  /** The cell whose editor is open. */
+  const [editingCell, setEditingCell] = useState<CellPosition | null>(null)
+  /** The rows that the user selected with the row numbers. */
+  const [pickedRows, setPickedRows] = useState<ReadonlySet<number>>(new Set())
+  const [rowAnchor, setRowAnchor] = useState<number | null>(null)
+  // A commit replaces the rows. The row numbers of a selection then point to
+  // different rows. More rows from a fetch keep the selection.
+  const previousRows = useRef(rows)
+  useEffect(() => {
+    const previous = previousRows.current
+    previousRows.current = rows
+    const isAppend =
+      previous.length <= rows.length &&
+      previous.every((row, index) => rows[index] === row)
+    if (isAppend) return
+    setPickedRows(new Set())
+    setSelected(null)
+    setEditingCell(null)
+  }, [rows])
   const rowHeight = ROW_HEIGHTS[useShellStore((state) => state.density)]
 
   const order = useMemo(
@@ -201,6 +237,81 @@ export function ResultGrid(props: Props) {
     virtualizer.scrollToIndex(nextRow)
     columnVirtualizer.scrollToIndex(nextColumn)
   }
+  /** The rows of a row action: the selected rows, else the row of the selected cell. */
+  const actionRows = (): number[] => {
+    if (pickedRows.size > 0) return [...pickedRows].sort((a, b) => a - b)
+    return selected ? [selected.row] : []
+  }
+  const startEdit = async (cell: CellPosition) => {
+    if (!editing || isRowDeleted(editing.edits, cell.row)) return
+    if (editing.isColumnReadOnly(cell.column)) return
+    if (!(await editing.begin())) return
+    setSelected(cell)
+    setEditingCell(cell)
+  }
+  const finishEdit = (text: string | undefined, move: EditMove) => {
+    const cell = editingCell
+    setEditingCell(null)
+    if (!cell || !editing) return
+    if (text !== undefined) editing.setCell(cell.row, cell.column, text)
+    scrollRef.current?.focus()
+    if (move !== 'none') moveSelection(0, move === 'next' ? 1 : -1)
+  }
+  /** Selects rows with a click on a row number: Ctrl adds a row, Shift adds a range. */
+  const pickRow = (
+    rowIndex: number,
+    event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
+  ) => {
+    if (event.shiftKey && rowAnchor !== null) {
+      const from = order.indexOf(rowAnchor)
+      const to = order.indexOf(rowIndex)
+      const range = order.slice(Math.min(from, to), Math.max(from, to) + 1)
+      setPickedRows(new Set(range))
+      return
+    }
+    const next = new Set(event.ctrlKey || event.metaKey ? pickedRows : [])
+    if (!next.delete(rowIndex)) next.add(rowIndex)
+    setPickedRows(next)
+    setRowAnchor(rowIndex)
+  }
+  const openCellMenu = (cell: CellPosition, x: number, y: number) => {
+    if (!editing) return
+    const rowsOfAction = pickedRows.has(cell.row) ? actionRows() : [cell.row]
+    setSelected(cell)
+    setMenu({
+      label: `Actions for the cell of ${columns[cell.column].name}`,
+      x,
+      y,
+      items: cellMenuItems(
+        editing,
+        cell,
+        rowsOfAction,
+        () => void startEdit(cell),
+      ),
+    })
+  }
+  /** The edit keys of the grid. Returns `false` for other keys. */
+  const editWithKey = (event: KeyboardEvent): boolean => {
+    if (!editing) return false
+    if (event.key === 'Delete') {
+      void toggleDeleted(editing, actionRows())
+      return true
+    }
+    if (!selected) return false
+    if (event.key === 'F2' || event.key === 'Enter') {
+      void startEdit(selected)
+      return true
+    }
+    const isMenuKey =
+      event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)
+    if (!isMenuKey) return false
+    const cell = scrollRef.current?.querySelector(
+      '[role="gridcell"][aria-selected="true"]',
+    )
+    const box = cell?.getBoundingClientRect()
+    openCellMenu(selected, box?.left ?? 0, box?.bottom ?? 0)
+    return true
+  }
   /** Changes the width of the column of the selected cell. Returns `false` for other keys. */
   const resizeWithKey = (event: KeyboardEvent): boolean => {
     if (!event.altKey || !event.shiftKey || !selected) return false
@@ -231,7 +342,7 @@ export function ResultGrid(props: Props) {
       if (selected) togglePicked(selected.column)
       return
     }
-    if (resizeWithKey(event)) {
+    if (resizeWithKey(event) || editWithKey(event)) {
       event.preventDefault()
       return
     }
@@ -323,6 +434,25 @@ export function ResultGrid(props: Props) {
         >
           Copy row
         </button>
+        {editing && editing.isEditable !== false && (
+          <button
+            type="button"
+            className="button button--small"
+            disabled={actionRows().length === 0}
+            onClick={() => void toggleDeleted(editing, actionRows())}
+          >
+            {deleteLabel(editing, actionRows())}
+          </button>
+        )}
+        {pickedRows.size > 0 && (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => setPickedRows(new Set())}
+          >
+            Clear the row selection
+          </button>
+        )}
         {picked.size > 0 &&
           columnActions.map((action) => {
             const label = action.label(pickedNames(picked))
@@ -441,12 +571,23 @@ export function ResultGrid(props: Props) {
           {items.map((item) => {
             const rowIndex = order[item.index]
             const row = rows[rowIndex]
+            const isDeleted = editing
+              ? isRowDeleted(editing.edits, rowIndex)
+              : false
+            const rowClasses = [
+              'grid__row',
+              item.index % 2 === 1 && 'grid__row--even',
+              isDeleted && 'grid__row--deleted',
+              editing?.errorRow === rowIndex && 'grid__row--failed',
+              pickedRows.has(rowIndex) && 'grid__row--picked',
+            ]
             return (
               <div
                 key={rowIndex}
-                className={`grid__row${item.index % 2 === 1 ? ' grid__row--even' : ''}`}
+                className={rowClasses.filter(Boolean).join(' ')}
                 role="row"
                 aria-rowindex={item.index + 2}
+                aria-selected={editing ? pickedRows.has(rowIndex) : undefined}
                 style={{
                   gridTemplateColumns: template,
                   height: rowHeight,
@@ -457,19 +598,32 @@ export function ResultGrid(props: Props) {
                   className="grid__cell grid__cell--number"
                   role="rowheader"
                   aria-colindex={1}
+                  title={isDeleted ? 'This row will be deleted.' : undefined}
+                  onClick={(event) => pickRow(rowIndex, event)}
                 >
                   {item.index + 1}
                 </div>
                 {virtualColumns.map((virtualColumn, rendered) => {
                   const column = visible[virtualColumn.index]
-                  const value = row[column]
+                  const value = editing
+                    ? cellValue(editing.edits, rowIndex, column, row[column])
+                    : row[column]
                   const isSelected =
                     selected?.row === rowIndex && selected.column === column
+                  const isChanged =
+                    editing !== undefined &&
+                    isCellChanged(editing.edits, rowIndex, column)
+                  const isEditing =
+                    editingCell?.row === rowIndex &&
+                    editingCell.column === column
+                  const isRight = isRightAligned(columns[column].kind)
                   const classes = [
                     'grid__cell',
-                    isRightAligned(columns[column].kind) && 'grid__cell--right',
+                    isRight && 'grid__cell--right',
                     isSelected && 'grid__cell--selected',
                     picked.has(column) && 'grid__cell--picked',
+                    isChanged && 'grid__cell--changed',
+                    isEditing && 'grid__cell--editing',
                   ]
                   return (
                     <div
@@ -480,8 +634,27 @@ export function ResultGrid(props: Props) {
                       aria-selected={isSelected}
                       style={{ gridColumnStart: trackOf(rendered) }}
                       onClick={() => setSelected({ row: rowIndex, column })}
+                      onDoubleClick={() =>
+                        void startEdit({ row: rowIndex, column })
+                      }
+                      onContextMenu={(event) => {
+                        if (!editing) return
+                        event.preventDefault()
+                        openCellMenu(
+                          { row: rowIndex, column },
+                          event.clientX,
+                          event.clientY,
+                        )
+                      }}
                     >
-                      {value === null ? (
+                      {isEditing ? (
+                        <CellEditor
+                          initial={value ?? ''}
+                          column={columns[column].name}
+                          isRight={isRight}
+                          onDone={finishEdit}
+                        />
+                      ) : value === null ? (
                         <span className="grid__null">NULL</span>
                       ) : (
                         // A node, a relationship, or a path shows as Cypher
@@ -500,6 +673,8 @@ export function ResultGrid(props: Props) {
       <p id={hintId} className="visually-hidden">
         Use the arrow keys to move between the cells. Press Alt+Shift+Left or
         Alt+Shift+Right to change the width of the column of the selected cell.
+        {editing &&
+          ' Press F2 or Enter to change the selected cell. Press Delete to delete the row of the selected cell or the selected rows. The menu key opens the actions of the cell.'}
         {canPick &&
           ' Press Ctrl+Space to select the column of the selected cell or of a column header. The menu of a column header has the actions for the selected columns.'}
       </p>

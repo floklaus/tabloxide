@@ -102,6 +102,7 @@ impl DbAdapter for DuckDbAdapter {
                 unix_socket: false,
                 file_database: true,
                 explain_plan: true,
+                row_edit: true,
                 measured_plan: true,
             },
         }

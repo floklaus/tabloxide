@@ -3867,3 +3867,90 @@ body {
   align-self: center;
   padding-right: 4px;
 }
+
+/* The changes of the grid that are not committed. */
+.grid__row .grid__cell.grid__cell--changed {
+  background: color-mix(in srgb, var(--color-env-staging) 24%, transparent);
+}
+
+.grid__row--deleted .grid__cell:not(.grid__cell--number) {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.grid__row--failed .grid__cell--number {
+  box-shadow: inset 3px 0 0 var(--color-danger);
+}
+
+.grid__row--picked .grid__cell--number {
+  background: color-mix(in srgb, var(--color-focus) 25%, transparent);
+  color: var(--color-text);
+}
+
+.grid__cell--number {
+  cursor: pointer;
+}
+
+.grid__cell--editing {
+  position: relative;
+  padding: 0;
+  overflow: visible;
+}
+
+.grid__editor {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  min-height: 100%;
+  padding: 0 0.5rem;
+  border: 2px solid var(--color-focus);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 25px;
+  resize: none;
+  outline: none;
+}
+
+.grid__editor--right {
+  text-align: right;
+}
+
+.edit-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.edit-bar .message {
+  margin: 0;
+}
+
+.edit-bar__changes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--color-env-staging);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-env-staging) 10%, var(--color-bg));
+  font-size: 13px;
+}
+
+.edit-review__sql {
+  max-height: 50vh;
+  margin: 0;
+  padding: 0.5rem;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

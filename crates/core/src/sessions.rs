@@ -1,6 +1,9 @@
 //! A session for one query tab. It holds the open result between page requests.
 
 use crate::csv::export_csv;
+use crate::edit::{
+    EditCheck, EditDialect, EditOutcome, EditTarget, RowChange, apply_edits, check_edit,
+};
 use crate::{
     CancelHandle, PlanText, QueryError, QueryErrorKind, QueryLanguage, RelationDetail,
     RelationInfo, ResultStream, Row, RunLimits, RunTarget, SchemaInfo, ServerInfo, Session,
@@ -303,6 +306,28 @@ impl QuerySession {
         };
         stream.close().await;
         result.map(|()| rows)
+    }
+
+    /// Finds the table and the primary key of the result of `statement`. The check can
+    /// read the catalog, thus it closes the open result.
+    pub async fn check_edit(
+        &self,
+        dialect: EditDialect,
+        statement: &str,
+        result_columns: &[String],
+    ) -> EditCheck {
+        let mut inner = self.inner.lock().await;
+        if crate::sql::table_source(statement).is_ok() {
+            inner.close_open_result().await;
+        }
+        check_edit(inner.session.as_mut(), dialect, statement, result_columns).await
+    }
+
+    /// Closes the open result, then commits the changes in one transaction.
+    pub async fn apply_edits(&self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
+        let mut inner = self.inner.lock().await;
+        inner.close_open_result().await;
+        apply_edits(inner.session.as_mut(), target, changes).await
     }
 
     /// Closes the open result. The connection closes when the session drops.

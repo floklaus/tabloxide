@@ -26,12 +26,17 @@ const KNOWN_LANGUAGES: Record<string, QueryLanguage_Serialize> = {
   neo4j: 'cypher',
 }
 
-const capabilities = (fileDatabase: boolean, unixSocket: boolean) => ({
+const capabilities = (
+  fileDatabase: boolean,
+  unixSocket: boolean,
+  rowEdit = false,
+) => ({
   cancel: true,
   unixSocket,
   fileDatabase,
   explainPlan: true,
   measuredPlan: true,
+  rowEdit,
 })
 
 /**
@@ -45,7 +50,7 @@ export const DEFAULT_ENGINES: EngineEntry_Serialize[] = [
       displayName: 'PostgreSQL',
       language: 'sql',
       defaultPort: 5432,
-      capabilities: capabilities(false, true),
+      capabilities: capabilities(false, true, true),
     },
     source: { type: 'built-in' },
   },
@@ -55,7 +60,7 @@ export const DEFAULT_ENGINES: EngineEntry_Serialize[] = [
       displayName: 'DuckDB',
       language: 'sql',
       defaultPort: null,
-      capabilities: capabilities(true, false),
+      capabilities: capabilities(true, false, true),
     },
     source: { type: 'built-in' },
   },

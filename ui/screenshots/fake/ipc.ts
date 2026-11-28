@@ -1,5 +1,10 @@
 import type { Channel } from '@tauri-apps/api/core'
-import type { AskRequest_Serialize, AssistantEvent } from '../../src/bindings'
+import type {
+  AskRequest_Serialize,
+  AssistantEvent,
+  EditTarget,
+  RowChange_Deserialize,
+} from '../../src/bindings'
 import {
   aiConnectionDelete,
   aiConnectionSave,
@@ -16,6 +21,7 @@ import {
   OVERVIEW,
   workingDiff,
 } from './git'
+import { editApply, editCheck, editStatements } from './edits'
 import { searchHistory } from './history'
 import { readPlan } from './plan'
 import { runStatement } from './results'
@@ -150,6 +156,15 @@ const HANDLERS: Record<string, Handler> = {
   query_cancel: () => ok,
   result_fetch: () => null,
   result_close: () => ok,
+  result_edit_check: (args) =>
+    editCheck(String(args.statement), args.columns as string[]),
+  result_edit_statements: (args) =>
+    editStatements(
+      args.target as EditTarget,
+      args.changes as RowChange_Deserialize[],
+    ),
+  result_edit_apply: (args) =>
+    editApply(args.changes as RowChange_Deserialize[]),
   plan_check: () => ({ explain: null, measure: null }),
   plan_read: (args) => readPlan(String(args.sql), Boolean(args.measure)),
   schema_list: (args) => schemaList(isMongo(args.sessionId)),

@@ -22,6 +22,10 @@ pub struct Capabilities {
     pub explain_plan: bool,
     /// The engine can run the statement to measure its plan.
     pub measured_plan: bool,
+    /// The grid can change and delete the rows of a result from one table with a
+    /// primary key. The engine must accept `UPDATE … RETURNING` and transactions.
+    #[serde(default)]
+    pub row_edit: bool,
 }
 
 /// What a database engine is and what it can do.

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { GridEditing } from '../results/editing/gridEditing'
 import type { Column, ColumnAction, Row } from '../results/gridModel'
 
 /** The result that a view shows. A view gets the rows that the application loaded. */
@@ -34,6 +35,8 @@ export type ViewProps = ResultData & {
    * of a column header. An action shows its view with new settings.
    */
   columnActions?: ColumnAction[]
+  /** The changes of cells and rows. Only the grid gets them. */
+  editing?: GridEditing
 }
 
 /** How a view makes its settings from columns that the user selected in the grid. */

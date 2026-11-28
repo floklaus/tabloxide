@@ -20,6 +20,7 @@ Phase 1 of `docs/Implementation Plan.md` (milestones M0 to M6) is complete in co
 - **Plan view:** **Explain** (`Ctrl+E`, a button in the editor bar) shows the plan of the statement at the cursor as a tree. **Explain and measure** (`Ctrl+Shift+E`) runs a statement that reads data, after a confirmation, and shows the measured time of each step. **Original** shows the plan as the database gives it. Each result, a slow query, and each history entry also have an **Explain** link. The plan of each engine comes from its adapter or its connector, also for MongoDB. The view marks the three costliest steps, and each step where the actual rows are 10 times more or fewer than the estimate. Each step has a plain explanation, hints about probable causes of a slow statement, and all fields of the database, each with its explanation.
 - **Formatting and snippets:** **Format** formats the selection or all text in the dialect of the connection. **Save as snippet** saves SQL as a file in `.tabloxide/snippets/` of the workspace. Type the name of a snippet in the editor to insert it. In a snippet file, `${name}` marks a field, and the Tab key moves to the next field.
 - **Results:** Result grid with virtual rows and virtual columns, sort, column resize, column visibility, and copy. Export of a result to a CSV file.
+- **Edit rows:** Change cells and delete rows of a PostgreSQL or DuckDB table in the grid. A commit writes the changes in one transaction.
 - **History:** Query history with a search. The history is in the application data directory, not in the workspace.
 - **Schema:** Schema browser with tables, views, columns, indexes, and constraints.
 - **Git:** Status, stage, unstage, discard, diff, commit, fetch, pull, and push. The application uses the `git` executable of the system.
@@ -44,6 +45,7 @@ To use the Git functions, install Git and make sure that `git` is in the `PATH`.
 - [Install Tabloxide](docs/user/install.md): the procedures for Linux, macOS, and Windows, the update, the removal, and the data locations.
 - [AI assistant](docs/user/assistant.md): the setup, the data that a request sends, and the procedures.
 - [Charts](docs/user/charts.md): the chart of a result, its settings, the saved views, and the image export.
+- [Edit rows in the grid](docs/user/edit-rows.md): the results that you can change, the commit, and the failures.
 - [Side views](docs/user/side-views.md): the parts, the keys, and the states of the Files, Schema, Git, History, and Sessions views, and the dialog of the database connections.
 - [Connector design](docs/Connector%20Design.md): how a separate program connects Tabloxide to a database engine.
 - [Backlog for more kinds of databases](docs/Database%20Kinds%20Backlog.md): the work to support relational, graph, time-series, document, and vector databases.
@@ -83,6 +85,8 @@ To use the Git functions, install Git and make sure that `git` is in the `PATH`.
 | Arrow keys, `Home`, `End`, `Page Up`, `Page Down`      | Move the selected cell in the result grid.                                    |
 | `Ctrl+C` in the result grid                            | Copies the selected cell.                                                     |
 | `Alt+Shift+Left`, `Alt+Shift+Right` in the result grid | Change the width of the column of the selected cell.                          |
+| `F2` or `Enter` in the result grid                     | Changes the selected cell.                                                    |
+| `Delete` in the result grid                            | Marks the selected rows for a delete, or clears the mark.                     |
 | `Left`, `Right`, `Home`, `End` on an editor tab        | Move to a different editor tab.                                               |
 | `Delete` on an editor tab                              | Closes the editor tab.                                                        |
 | `F6`, `Shift+F6`                                       | Move the focus to the next or the previous area of the window.                |

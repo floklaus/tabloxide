@@ -45,7 +45,7 @@ const TOP_ITEMS: Cell[][] = [
   ['GD-5201', 'Herb planter, 3 pots', '57', '1704.30'],
 ]
 
-const OPEN_ORDERS: Cell[][] = [
+export const OPEN_ORDERS: Cell[][] = [
   ['100481', 'Mara Lindqvist', '2026-11-24 08:12:44+01', '86.40'],
   ['100486', 'Tobias Wendt', '2026-11-24 09:47:02+01', '142.90'],
   ['100493', 'Ines Carvalho', '2026-11-24 13:05:19+01', '54.00'],
@@ -218,7 +218,7 @@ export function runStatement(sql: string): StatementReport_Serialize {
       38,
     )
   }
-  if (sql.includes("o.status = 'paid'")) {
+  if (sql.includes("o.status = 'paid'") || /FROM orders\b/i.test(sql)) {
     return report(
       sql,
       rows(

@@ -52,6 +52,7 @@ pub fn engine_info(response: &v1::DescribeResponse) -> EngineInfo {
             explain_plan: capabilities.explain_plan,
             // A connector of an earlier minor version has no field for it. Its
             // plans can be measured if it has plans.
+            row_edit: false,
             measured_plan: if response.protocol_minor < 3 {
                 capabilities.explain_plan
             } else {
@@ -613,6 +614,7 @@ mod tests {
                 unix_socket: false,
                 file_database: false,
                 explain_plan: false,
+                row_edit: false,
                 measured_plan: false,
             },
         }
@@ -760,6 +762,7 @@ mod tests {
                     unix_socket: false,
                     file_database: false,
                     explain_plan: true,
+                    row_edit: false,
                     measured_plan: false,
                 },
             },

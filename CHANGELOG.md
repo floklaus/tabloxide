@@ -88,6 +88,15 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The editor and the results never hide both, so that the work area is never empty.
 - A new start shows the layout, not the maximized panel.
 
+### Edit rows in the grid
+
+- You can change cells and delete rows in the result grid. Double-click a cell, or push F2 or Enter, to change it. **Set to NULL** in the menu of a cell sets NULL.
+- Click the row numbers to select rows, then push Delete to mark them for a delete. Ctrl and Shift add rows to the selection.
+- The changes stay in the grid until you select **Commit**. **Discard** cancels them, and **Show SQL** shows the statements of the commit.
+- A commit writes all changes in one transaction. Each statement must change exactly one row, else the transaction rolls back and no change is committed. A red mark shows the row of the change that failed.
+- The confirmation rule of the environment applies to a commit. With "Before a destructive statement", Tabloxide asks before a commit that deletes rows.
+- Changes are possible for PostgreSQL and DuckDB, for a statement that reads one table with a primary key. A line above the grid gives the cause when a result cannot change.
+
 ### Connections menu
 
 - The **Connections** menu has three sections: **Database**, **AI**, and **Git**. Each section has one item, and the item opens the screen of its section.

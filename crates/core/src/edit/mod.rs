@@ -1,0 +1,111 @@
+//! Changes of the rows of a result in the grid: the check that finds the table and
+//! its primary key, the statements of the changes, and the commit in one transaction.
+
+mod commit;
+mod statements;
+
+pub use commit::{apply_edits, check_edit};
+pub use statements::{edit_statements, target_for};
+
+use crate::{Engine, QueryError, Row};
+use serde::{Deserialize, Serialize};
+
+/// The SQL rules of an engine that can change rows in the grid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "kebab-case")]
+pub enum EditDialect {
+    Postgres,
+    Duckdb,
+}
+
+impl EditDialect {
+    /// The dialect of `engine`, or `None` if the grid cannot change its rows.
+    #[must_use]
+    pub fn for_engine(engine: &Engine) -> Option<Self> {
+        match engine.as_str() {
+            Engine::POSTGRES => Some(Self::Postgres),
+            Engine::DUCKDB => Some(Self::Duckdb),
+            _ => None,
+        }
+    }
+}
+
+/// The table of an editable result and the position of its key in the result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct EditTarget {
+    pub dialect: EditDialect,
+    /// The schema and the table as the database stores their names.
+    pub schema: String,
+    pub table: String,
+    /// The name of the table column of each result column, in the sequence of the result.
+    pub columns: Vec<String>,
+    /// The positions of the result columns of the primary key.
+    pub key: Vec<u32>,
+    /// The positions of the result columns that cannot change, because their text
+    /// in the grid does not give the same value back.
+    pub read_only: Vec<u32>,
+}
+
+/// Tells if the grid can change the rows of a result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum EditCheck {
+    Editable {
+        target: EditTarget,
+    },
+    /// The rows cannot change. `reason` is the cause for the user.
+    ReadOnly {
+        reason: String,
+    },
+}
+
+impl EditCheck {
+    pub(crate) fn read_only(reason: impl Into<String>) -> Self {
+        Self::ReadOnly {
+            reason: reason.into(),
+        }
+    }
+}
+
+/// The new value of one cell. `None` is NULL.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CellChange {
+    /// The position of the column in the result.
+    pub column: u32,
+    pub value: Option<String>,
+}
+
+/// A change of one row. `key` has the values of the key columns before the change,
+/// in the sequence of [`EditTarget::key`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum RowChange {
+    Update {
+        key: Vec<String>,
+        cells: Vec<CellChange>,
+    },
+    Delete {
+        key: Vec<String>,
+    },
+}
+
+/// The result of a commit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum EditOutcome {
+    /// The transaction is committed. `rows` has the row after the change for each
+    /// update, in the sequence of the result columns, and `null` for each delete.
+    Committed { rows: Vec<Option<Row>> },
+    /// No change is committed. `change` is the position of the change that failed,
+    /// or `null` if the transaction failed.
+    Failed {
+        change: Option<u32>,
+        error: QueryError,
+    },
+}

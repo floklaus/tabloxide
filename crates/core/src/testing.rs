@@ -254,6 +254,7 @@ impl Default for ScriptedAdapter {
                     unix_socket: false,
                     file_database: false,
                     explain_plan: false,
+                    row_edit: false,
                     measured_plan: false,
                 },
             },

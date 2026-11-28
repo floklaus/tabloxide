@@ -143,6 +143,7 @@ mod tests {
         unix_socket: false,
         file_database: false,
         explain_plan: true,
+        row_edit: false,
         measured_plan: true,
     };
 
@@ -208,10 +209,12 @@ mod tests {
     fn the_capabilities_of_the_engine_decide_first() {
         let without_plans = Capabilities {
             explain_plan: false,
+            row_edit: false,
             measured_plan: false,
             ..ALL
         };
         let estimate_only = Capabilities {
+            row_edit: false,
             measured_plan: false,
             ..ALL
         };

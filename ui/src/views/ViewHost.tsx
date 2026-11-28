@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { GridEditing } from '../results/editing/gridEditing'
 import type { ColumnAction } from '../results/gridModel'
 import { sqlTabIdOf, useTabsStore } from '../tabs/tabsStore'
 import { defaultViewFor, viewsFor } from './registry'
@@ -14,6 +15,8 @@ type Props = ResultData & {
   statementFrom: number
   /** The position of the statement in the run, from 0. */
   runIndex: number
+  /** The changes of cells and rows in the grid. */
+  editing?: GridEditing
 }
 
 /** The path of the view settings file of the active tab. `null` for a tab without a file. */
@@ -31,7 +34,7 @@ function useViewFilePath(): string | null {
  * The host also reads and writes the view settings file.
  */
 export function ViewHost(props: Props) {
-  const { statementFrom, runIndex, ...data } = props
+  const { statementFrom, runIndex, editing, ...data } = props
   // A result without a tab has the empty identifier, as its query state has.
   const tabId = useTabsStore(sqlTabIdOf) ?? ''
   const statement = useStatementNumber(statementFrom, runIndex + 1)
@@ -142,6 +145,7 @@ export function ViewHost(props: Props) {
         }
         onShownSettings={onShownSettings}
         columnActions={view.id === GRID_VIEW_ID ? columnActions : undefined}
+        editing={view.id === GRID_VIEW_ID ? editing : undefined}
       />
       {view.id !== GRID_VIEW_ID && view.hasSettings !== false && canChange && (
         <SavedViews

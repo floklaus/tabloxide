@@ -21,7 +21,7 @@ export const commands = {
 	 *  Checks the statement at the cursor for the plan actions. The editor uses the
 	 *  result to show which actions are available. Nothing goes to the database.
 	 */
-	planCheck: (sql: string, language: QueryLanguage_Deserialize, capabilities: Capabilities, options?: InvokeOptions) => __TAURI_INVOKE<PlanCheck_Serialize>("plan_check", { sql, language, capabilities }, options),
+	planCheck: (sql: string, language: QueryLanguage_Deserialize, capabilities: Capabilities_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PlanCheck_Serialize>("plan_check", { sql, language, capabilities }, options),
 	/**
 	 *  Reads the execution plan of the one statement in `sql`.
 	 * 
@@ -119,6 +119,19 @@ export const commands = {
 	 *  This closes the open result of the session. Only a statement that reads data is permitted.
 	 */
 	resultExportCsv: (sessionId: number, statement: string, path: string, options?: InvokeOptions) => typedError<ExportResult_Serialize, CommandError>(__TAURI_INVOKE("result_export_csv", { sessionId, statement, path }, options)),
+	/**
+	 *  Tells if the grid can change the rows of the result of `statement`. `columns`
+	 *  are the names of the result columns. The check can read the catalog, and then
+	 *  it closes the open result of the session.
+	 */
+	resultEditCheck: (sessionId: number, statement: string, columns: string[], options?: InvokeOptions) => typedError<EditCheck, CommandError>(__TAURI_INVOKE("result_edit_check", { sessionId, statement, columns }, options)),
+	/**  Returns the statements that a commit of `changes` runs. This command does not run them. */
+	resultEditStatements: (target: EditTarget, changes: RowChange_Deserialize[], options?: InvokeOptions) => typedError<string[], CommandError>(__TAURI_INVOKE("result_edit_statements", { target, changes }, options)),
+	/**
+	 *  Commits `changes` in one transaction. Each change must change exactly one row,
+	 *  else no change is committed. The commit closes the open result of the session.
+	 */
+	resultEditApply: (sessionId: number, target: EditTarget, changes: RowChange_Deserialize[], options?: InvokeOptions) => typedError<EditOutcome_Serialize, CommandError>(__TAURI_INVOKE("result_edit_apply", { sessionId, target, changes }, options)),
 	/**  Lists the schemas of the database of a session. */
 	schemaList: (sessionId: number, options?: InvokeOptions) => typedError<SchemaInfo[], CommandError>(__TAURI_INVOKE("schema_list", { sessionId }, options)),
 	/**  Lists the tables and the views of one schema. */
@@ -609,7 +622,10 @@ export type BranchInfo_Serialize = {
 };
 
 /**  Functions that a database engine supports. The UI hides a function that is not supported. */
-export type Capabilities = {
+export type Capabilities = Capabilities_Serialize | Capabilities_Deserialize;
+
+/**  Functions that a database engine supports. The UI hides a function that is not supported. */
+export type Capabilities_Deserialize = {
 	cancel: boolean,
 	unixSocket: boolean,
 	/**  The database is a file on the machine of the user, not a server. */
@@ -618,6 +634,45 @@ export type Capabilities = {
 	explainPlan: boolean,
 	/**  The engine can run the statement to measure its plan. */
 	measuredPlan: boolean,
+	/**
+	 *  The grid can change and delete the rows of a result from one table with a
+	 *  primary key. The engine must accept `UPDATE … RETURNING` and transactions.
+	 */
+	rowEdit?: boolean,
+};
+
+/**  Functions that a database engine supports. The UI hides a function that is not supported. */
+export type Capabilities_Serialize = {
+	cancel: boolean,
+	unixSocket: boolean,
+	/**  The database is a file on the machine of the user, not a server. */
+	fileDatabase: boolean,
+	/**  The engine gives the execution plan of a statement. */
+	explainPlan: boolean,
+	/**  The engine can run the statement to measure its plan. */
+	measuredPlan: boolean,
+	/**
+	 *  The grid can change and delete the rows of a result from one table with a
+	 *  primary key. The engine must accept `UPDATE … RETURNING` and transactions.
+	 */
+	rowEdit: boolean,
+};
+
+/**  The new value of one cell. `None` is NULL. */
+export type CellChange = CellChange_Serialize | CellChange_Deserialize;
+
+/**  The new value of one cell. `None` is NULL. */
+export type CellChange_Deserialize = {
+	/**  The position of the column in the result. */
+	column: number,
+	value?: string | null,
+};
+
+/**  The new value of one cell. `None` is NULL. */
+export type CellChange_Serialize = {
+	/**  The position of the column in the result. */
+	column: number,
+	value: string | null,
 };
 
 export type ChangeKind = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed";
@@ -997,6 +1052,60 @@ export type DownloadEvent =
 /**  Tabloxide checks and unpacks the package. */
 { type: "checking" };
 
+/**  Tells if the grid can change the rows of a result. */
+export type EditCheck = { type: "editable"; target: EditTarget } | 
+/**  The rows cannot change. `reason` is the cause for the user. */
+{ type: "read-only"; reason: string };
+
+/**  The SQL rules of an engine that can change rows in the grid. */
+export type EditDialect = "postgres" | "duckdb";
+
+/**  The result of a commit. */
+export type EditOutcome = EditOutcome_Serialize | EditOutcome_Deserialize;
+
+/**  The result of a commit. */
+export type EditOutcome_Deserialize = 
+/**
+ *  The transaction is committed. `rows` has the row after the change for each
+ *  update, in the sequence of the result columns, and `null` for each delete.
+ */
+{ type: "committed"; rows: ((string | null)[] | null)[] } | 
+/**
+ *  No change is committed. `change` is the position of the change that failed,
+ *  or `null` if the transaction failed.
+ */
+{ type: "failed"; change?: number | null; error: QueryError_Deserialize };
+
+/**  The result of a commit. */
+export type EditOutcome_Serialize = 
+/**
+ *  The transaction is committed. `rows` has the row after the change for each
+ *  update, in the sequence of the result columns, and `null` for each delete.
+ */
+{ type: "committed"; rows: ((string | null)[] | null)[] } | 
+/**
+ *  No change is committed. `change` is the position of the change that failed,
+ *  or `null` if the transaction failed.
+ */
+{ type: "failed"; change: number | null; error: QueryError_Serialize };
+
+/**  The table of an editable result and the position of its key in the result. */
+export type EditTarget = {
+	dialect: EditDialect,
+	/**  The schema and the table as the database stores their names. */
+	schema: string,
+	table: string,
+	/**  The name of the table column of each result column, in the sequence of the result. */
+	columns: string[],
+	/**  The positions of the result columns of the primary key. */
+	key: number[],
+	/**
+	 *  The positions of the result columns that cannot change, because their text
+	 *  in the grid does not give the same value back.
+	 */
+	read_only: number[],
+};
+
 export type EditorPreferences = EditorPreferences_Serialize | EditorPreferences_Deserialize;
 
 export type EditorPreferences_Deserialize = {
@@ -1051,7 +1160,7 @@ export type EngineInfo_Deserialize = {
 	language: QueryLanguage_Deserialize,
 	/**  The port of a new connection. `None` for a file engine. */
 	defaultPort?: number | null,
-	capabilities: Capabilities,
+	capabilities: Capabilities_Deserialize,
 };
 
 /**  What a database engine is and what it can do. */
@@ -1062,7 +1171,7 @@ export type EngineInfo_Serialize = {
 	language: QueryLanguage_Serialize,
 	/**  The port of a new connection. `None` for a file engine. */
 	defaultPort: number | null,
-	capabilities: Capabilities,
+	capabilities: Capabilities_Serialize,
 };
 
 /**  Where an engine comes from. */
@@ -1932,6 +2041,24 @@ export type Risk = "drop" | "truncate" | "alter" |
 "unchecked";
 
 export type Role = "user" | "assistant";
+
+/**
+ *  A change of one row. `key` has the values of the key columns before the change,
+ *  in the sequence of [`EditTarget::key`].
+ */
+export type RowChange = RowChange_Serialize | RowChange_Deserialize;
+
+/**
+ *  A change of one row. `key` has the values of the key columns before the change,
+ *  in the sequence of [`EditTarget::key`].
+ */
+export type RowChange_Deserialize = { type: "update"; key: string[]; cells: CellChange_Deserialize[] } | { type: "delete"; key: string[] };
+
+/**
+ *  A change of one row. `key` has the values of the key columns before the change,
+ *  in the sequence of [`EditTarget::key`].
+ */
+export type RowChange_Serialize = { type: "update"; key: string[]; cells: CellChange_Serialize[] } | { type: "delete"; key: string[] };
 
 /**  A column of the rows of "Ask about these rows". */
 export type RowColumn = RowColumn_Serialize | RowColumn_Deserialize;

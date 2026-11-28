@@ -5,6 +5,7 @@ mod adapter;
 mod connection;
 pub mod csv;
 pub mod cypher;
+mod edit;
 mod error;
 mod language;
 pub mod mongo;
@@ -23,6 +24,10 @@ pub use adapter::{CancelHandle, Capabilities, DbAdapter, EngineInfo, ResultStrea
 pub use connection::{
     ConnectionId, ConnectionProfile, DEFAULT_CONNECT_TIMEOUT_SECS, DEFAULT_PORT, Engine,
     Environment, MEMORY_DATABASE, SecretSource, ServerInfo, TlsMode,
+};
+pub use edit::{
+    CellChange, EditCheck, EditDialect, EditOutcome, EditTarget, RowChange, apply_edits,
+    check_edit, edit_statements, target_for,
 };
 pub use error::{ConnectError, ConnectErrorKind};
 pub use language::QueryLanguage;

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { EditBar } from './editing/EditBar'
+import { useGridEditing } from './editing/useGridEditing'
 import { AiAction } from '../assistant/AiAction'
 import type { ActionRequest } from '../assistant/assistantStore'
 import { GitConsole } from '../git/GitConsole'
@@ -218,6 +220,9 @@ function RowsStatus(props: { statement: StatementReport; index: number }) {
     text += ' loaded. The assistant used the session and closed this result.'
   } else if (!outcome.is_complete && stopReason === 'plan') {
     text += ' loaded. The plan read used the session and closed this result.'
+  } else if (!outcome.is_complete && stopReason === 'edit') {
+    text +=
+      ' loaded. The changes of the grid used the session and closed this result.'
   } else if (!outcome.is_complete) {
     text += ' loaded. The fetch stopped before the end.'
   } else if (total !== null && total > loaded) {
@@ -255,6 +260,7 @@ function statementText(sql: string, statement: StatementReport): string {
 function StatementView(props: { statement: StatementReport; index: number }) {
   const { statement, index } = props
   const ranSql = useQuery((state) => state.ranSql)
+  const editing = useGridEditing(index)
   const explainLink = (
     <ExplainLink
       statement={statementText(ranSql, statement)}
@@ -304,9 +310,11 @@ function StatementView(props: { statement: StatementReport; index: number }) {
       {fetchError && isLast(index) && (
         <ErrorMessage error={fetchError} location={null} />
       )}
+      <EditBar index={index} />
       <ViewHost
         statementFrom={statement.range.from}
         runIndex={index}
+        editing={editing}
         columns={outcome.columns}
         rows={outcome.rows}
         hasMore={isOpen}

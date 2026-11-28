@@ -14,6 +14,7 @@ import { useEngineStore } from '../engines/engineStore'
 import { toMessage } from '../lib/errors'
 import { sqlTabIdOf, useTabsStore } from '../tabs/tabsStore'
 import { countText } from '../lib/countText'
+import type { EditSession } from '../results/editing/editActions'
 
 export type StatementReport = StatementReport_Serialize
 export type QueryError = QueryError_Serialize
@@ -31,7 +32,8 @@ export type ConnectState =
 export type RunState = 'idle' | 'running' | 'cancelling'
 
 /** Why the application stopped the fetch of a result before its end. */
-export type StopReason = 'user' | 'row-limit' | 'export' | 'assistant' | 'plan'
+export type StopReason =
+  'user' | 'row-limit' | 'export' | 'assistant' | 'plan' | 'edit'
 
 type OpenResult = { resultId: number; index: number }
 
@@ -49,6 +51,8 @@ export type QueryState = {
   isFetching: boolean
   fetchError: QueryError | null
   stopReason: StopReason | null
+  /** The changes of the grid for each result, by the position of its statement. */
+  edits: Record<number, EditSession>
   isExporting: boolean
   /** A message for the user about a command or an export. */
   notice: string | null
@@ -86,6 +90,7 @@ const NO_RESULTS = {
   isFetching: false,
   fetchError: null,
   stopReason: null,
+  edits: {} as Record<number, EditSession>,
 }
 
 const INITIAL = {
@@ -208,6 +213,11 @@ export const createQueryStore = (): QueryStore =>
 
       run: async (sql, target, connectionId = null) => {
         if (get().runState !== 'idle') return
+        // A commit of the grid uses the session, and its answer needs its result.
+        if (Object.values(get().edits).some((edit) => edit.isCommitting)) {
+          set({ notice: 'Wait until the commit of the grid is complete.' })
+          return
+        }
         if (!get().session && connectionId) await get().connect(connectionId)
         const { session } = get()
         if (!session) return

@@ -6,8 +6,8 @@ mod error;
 mod state;
 
 use commands::{
-    ai_connections, app, assistant, connections, console, engines, files, git, images, local, plan,
-    queries, schema, sessions, updates, workspace,
+    ai_connections, app, assistant, connections, console, edits, engines, files, git, images,
+    local, plan, queries, schema, sessions, updates, workspace,
 };
 use tauri::Manager;
 use tauri_specta::{Builder, ErrorHandlingMode, collect_commands};
@@ -46,6 +46,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             queries::result_fetch,
             queries::result_close,
             queries::result_export_csv,
+            edits::result_edit_check,
+            edits::result_edit_statements,
+            edits::result_edit_apply,
             schema::schema_list,
             schema::schema_relations,
             schema::schema_relation_detail,
