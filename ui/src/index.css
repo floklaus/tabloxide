@@ -56,6 +56,39 @@
   box-sizing: border-box;
 }
 
+/* ---------- Scrollbars ---------- */
+
+/* Without these rules, the web view of Linux and macOS draws a scrollbar over the
+   content, and the scrollbar can cover a control at the edge. A scrollbar with a
+   rule gets its own space in each scroll area. Do not use `scrollbar-width` or
+   `scrollbar-color`: they switch these rules off in the web view of Windows. */
+:root {
+  --scrollbar-size: 10px;
+}
+
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* The transparent border makes the thumb thinner than its track. */
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: calc(var(--scrollbar-size) / 2);
+  background: var(--color-control-border);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+  background-clip: content-box;
+}
+
 html,
 body,
 #root {

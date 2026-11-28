@@ -196,6 +196,7 @@ This is the first release.
 - A compact density makes the controls and the rows of the result grid smaller.
 - The preferences have tabs. They show the themes as cards with a preview, and have the density and the layout.
 - The layout editor makes, changes, renames, and deletes custom layouts. The results can be below the editor, beside it, or a tab in the editor. The assistant can be below the editor. The sidebar can be on the right.
+- A scrollbar has its own space in each scroll area. Before, a scrollbar on Linux and macOS was on top of the content, and it could cover a control at the edge, for example the close button of the chart settings.
 
 ### Keyboard and accessibility
 
