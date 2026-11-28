@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { ModelPicker } from '../aiConnections/ModelPicker'
 import { Icon } from '../shell/icons'
 import { useTabsStore } from '../tabs/tabsStore'
 import { ApiKeyField } from './ApiKeyField'
@@ -31,6 +32,7 @@ function PanelBody() {
       <div className="assistant__bar">
         <h2 className="pane__title">Assistant</h2>
         <span className="title-bar__spacer" />
+        <ModelPicker />
         <button
           type="button"
           className="icon-link"

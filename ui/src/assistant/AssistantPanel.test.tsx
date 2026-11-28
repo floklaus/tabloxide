@@ -152,6 +152,20 @@ describe('AssistantPanel', () => {
     expect(input).not.toBeInTheDocument()
   })
 
+  test('a request sends the model that the user selected for the conversation', async () => {
+    const user = setup()
+    answerWith('Done.')
+    const model = { connection_id: 'ai-1', model: 'claude-haiku-5-5' }
+    act(() => activeSession().getState().setModel(model))
+
+    await sendRequest(user, 'Count the items')
+
+    expect(assistantAsk).toHaveBeenCalledWith(
+      expect.objectContaining({ model }),
+      expect.anything(),
+    )
+  })
+
   test('sends the request with the session of the tab and shows the answer', async () => {
     const user = setup()
     answerWith('Use this:\n```sql\nSELECT 1;\n```')
@@ -165,6 +179,7 @@ describe('AssistantPanel', () => {
         task: 'sql',
         messages: [{ role: 'user', text: 'Count the items', context: null }],
         refresh_schema: false,
+        model: null,
       },
       expect.anything(),
     )

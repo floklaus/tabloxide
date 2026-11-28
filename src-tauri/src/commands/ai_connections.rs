@@ -5,7 +5,7 @@
 use crate::commands::workspace::state_dir;
 use crate::error::CommandError;
 use crate::state::{AppState, blocking};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -55,7 +55,16 @@ pub struct AiConnectionView {
     pub is_default: bool,
 }
 
-/// What a request to the AI service needs from the default connection.
+/// The model that the user selected for one conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+pub struct ModelChoice {
+    /// The identifier of the AI connection.
+    pub connection_id: String,
+    /// The identifier of the model.
+    pub model: String,
+}
+
+/// What a request to the AI service needs from an AI connection.
 #[derive(Debug, Clone)]
 pub(crate) struct RequestTarget {
     pub api_key: Secret,
@@ -206,15 +215,42 @@ impl AiStore {
         let Some(connection) = connections.default_connection() else {
             return Ok(None);
         };
-        let Some(api_key) = self.secrets.get_entry(&key_entry(&connection.id))? else {
-            return Ok(None);
-        };
         let model = connection
             .default_model
             .clone()
             .unwrap_or_else(|| FALLBACK_MODEL.to_owned());
+        self.target_of(&connection.id, model)
+    }
+
+    /// Returns the key and the model of a request. `choice` is the model that the
+    /// user selected for the conversation. Without it, the request uses the default
+    /// connection and its default model. `None` if the connection has no key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection of `choice` does not exist.
+    pub(crate) fn request_target_for(
+        &self,
+        choice: Option<&ModelChoice>,
+    ) -> Result<Option<RequestTarget>, CommandError> {
+        let Some(choice) = choice else {
+            return self.request_target();
+        };
+        if self.load()?.get(&choice.connection_id).is_none() {
+            return Err(CommandError::internal(
+                "The AI connection of this conversation does not exist. Select a different model.",
+            ));
+        }
+        self.target_of(&choice.connection_id, choice.model.clone())
+    }
+
+    /// The key of a connection, and the data of `model` from its stored list.
+    fn target_of(&self, id: &str, model: String) -> Result<Option<RequestTarget>, CommandError> {
+        let Some(api_key) = self.secrets.get_entry(&key_entry(id))? else {
+            return Ok(None);
+        };
         let info = self
-            .cached_models(&connection.id)?
+            .cached_models(id)?
             .and_then(|list| list.models.into_iter().find(|item| item.id == model));
         Ok(Some(RequestTarget {
             api_key,
@@ -528,6 +564,38 @@ mod tests {
         let target = store.request_target().unwrap().unwrap();
         assert_eq!(target.model, "new");
         assert!(!target.info.unwrap().features.effort);
+    }
+
+    #[tokio::test]
+    async fn a_conversation_can_use_a_model_of_a_different_connection() {
+        let (store, _) = store();
+        store
+            .save(new_connection("One"), Some("key-1"), false)
+            .unwrap();
+        store
+            .save(new_connection("Two"), Some("key-2"), false)
+            .unwrap();
+        let lister = FakeLister(Ok(vec![model("new", true), model("old", false)]));
+        models_of(&store, &lister, "ai-2", false, NOW)
+            .await
+            .unwrap();
+        let choice = |connection_id: &str| ModelChoice {
+            connection_id: connection_id.to_owned(),
+            model: "old".to_owned(),
+        };
+
+        let target = store
+            .request_target_for(Some(&choice("ai-2")))
+            .unwrap()
+            .unwrap();
+        let unknown = store.request_target_for(Some(&choice("ai-9"))).unwrap_err();
+        let default = store.request_target_for(None).unwrap().unwrap();
+
+        assert_eq!(target.api_key.expose(), "key-2");
+        assert_eq!(target.model, "old");
+        assert!(!target.info.unwrap().features.effort);
+        assert!(unknown.message.contains("does not exist"));
+        assert_eq!(default.api_key.expose(), "key-1");
     }
 
     #[tokio::test]

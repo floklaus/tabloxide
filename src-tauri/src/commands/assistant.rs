@@ -1,6 +1,6 @@
 //! Commands of the AI assistant.
 
-use crate::commands::ai_connections::{RequestTarget, ai_store};
+use crate::commands::ai_connections::{ModelChoice, RequestTarget, ai_store};
 use crate::commands::assistant_git::read_git_data;
 use crate::commands::workspace::state_dir;
 use crate::error::CommandError;
@@ -43,6 +43,10 @@ pub struct AskRequest {
     pub messages: Vec<ChatMessage>,
     /// `true` reads the schema again. `false` uses the schema of the last request.
     pub refresh_schema: bool,
+    /// The model that the user selected for the conversation. `None` uses the
+    /// default AI connection and its default model.
+    #[serde(default)]
+    pub model: Option<ModelChoice>,
 }
 
 /// A message from a request to the UI while the request is in progress.
@@ -353,9 +357,11 @@ async fn prepare_and_answer(
     cancel: &Notify,
     on_event: &Channel<AssistantEvent>,
 ) -> Result<AskResult, CommandError> {
-    // A new conversation uses the default AI connection and its default model.
+    // Without a model of the conversation, the request uses the default AI
+    // connection and its default model.
     let store = ai_store(app, state)?;
-    let Some(target) = blocking(move || store.request_target()).await? else {
+    let choice = request.model.clone();
+    let Some(target) = blocking(move || store.request_target_for(choice.as_ref())).await? else {
         return Ok(AskResult::Failed {
             error: AssistantError::missing_key(),
         });
@@ -590,6 +596,7 @@ mod tests {
             task: Task::QueryError,
             messages: vec![error],
             refresh_schema: false,
+            model: None,
         };
         let schema = SchemaContext::default();
         let database = Database {
@@ -684,6 +691,7 @@ mod tests {
                 ..user("Which ids?")
             }],
             refresh_schema: false,
+            model: None,
         }
     }
 

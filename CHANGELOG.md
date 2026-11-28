@@ -37,6 +37,7 @@ The section `Unreleased` collects the changes after the last release. Before you
 - A new conversation uses the default connection and its default model. The API key of an earlier version becomes the connection **Claude**, with the model of the earlier preferences.
 - The table of models shows the context size, the output size, the features, and the price of each model. The list of models comes from the service. Tabloxide keeps it for one day.
 - **Test the connection** tests a new key before you store it. **Show new models automatically** adds a model when the service has it for the first time.
+- The bar of the assistant panel has a model button. Its menu shows the models of each connection with the context size and the price. A selection applies to one conversation.
 - The tab **AI assistant** of the preferences shows the default connection and opens the AI connections. It does not have the model list and the key field now.
 - A request to an earlier model does not send a setting that the model refuses. Thus each model of the list can answer.
 

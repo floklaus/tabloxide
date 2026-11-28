@@ -482,6 +482,11 @@ export type AskRequest_Deserialize = {
 	messages: ChatMessage_Deserialize[],
 	/**  `true` reads the schema again. `false` uses the schema of the last request. */
 	refresh_schema: boolean,
+	/**
+	 *  The model that the user selected for the conversation. `None` uses the
+	 *  default AI connection and its default model.
+	 */
+	model?: ModelChoice | null,
 };
 
 /**  A request of the user to the assistant. */
@@ -494,6 +499,11 @@ export type AskRequest_Serialize = {
 	messages: ChatMessage_Serialize[],
 	/**  `true` reads the schema again. `false` uses the schema of the last request. */
 	refresh_schema: boolean,
+	/**
+	 *  The model that the user selected for the conversation. `None` uses the
+	 *  default AI connection and its default model.
+	 */
+	model: ModelChoice | null,
 };
 
 /**  Result of a request. A failure of the AI service is a normal result, not a command error. */
@@ -1320,6 +1330,14 @@ export type Location = {
 	offset: number,
 	line: number,
 	column: number,
+};
+
+/**  The model that the user selected for one conversation. */
+export type ModelChoice = {
+	/**  The identifier of the AI connection. */
+	connection_id: string,
+	/**  The identifier of the model. */
+	model: string,
 };
 
 /**  The features of a model that the application uses. */

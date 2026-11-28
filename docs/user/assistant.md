@@ -54,6 +54,18 @@ To open the AI connections, select **Connections › Manage AI connections…**.
 
 The list at the left side shows each connection with the number of its models and its state. The state is **Connected**, **The key is not valid**, or **No API key**. The mark **Default** shows the default connection. A new conversation uses the default connection and its default model.
 
+### Select the model of a conversation
+
+The bar of the assistant panel has a button with the name of the model. The button opens the model menu.
+
+- The menu shows the models that each connection shows. The mark **Default** shows the default model, and **New** shows a model that is new in the list of the service.
+- Each model has its context size and its price for one million tokens.
+- A selection applies to this conversation only. A new conversation uses the default connection and its default model again.
+- A connection without a valid key has no models. The menu gives the cause.
+- **Get the lists again** asks each service for its list of models. **Manage AI connections…** opens the AI connections.
+
+An AI action, for example **Explain and fix**, starts a new conversation. Thus it uses the default model.
+
 ### Add a connection
 
 1. Select **Add a connection**.
@@ -73,7 +85,7 @@ Select the connection in the list. Then change its settings and select **Save**.
 | API key of Anthropic | The field is always empty, because Tabloxide never shows a stored key. Type a new key to replace the stored one. |
 | Test the connection | With a new key in the field, it tests that key and stores nothing. Without one, it tests the stored key and gets the list of models again. |
 | Use this connection for a new conversation | Makes the connection the default connection. |
-| Show | The models that the assistant shows. |
+| Show | The models that the model menu of the assistant panel shows. |
 | Default | The model of a new conversation. The default model always shows. |
 | Show new models automatically | Adds a model to the shown models when the service has it for the first time. The table marks such a model with **New**. |
 | Remove | Removes the connection, its API key, and its stored list of models. Tabloxide asks first. |

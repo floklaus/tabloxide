@@ -6,6 +6,7 @@ import {
   type ActionContext,
   type AssistantEvent,
   type Environment,
+  type ModelChoice,
   type QueryLanguage_Serialize as QueryLanguage,
   type Role,
   type Task,
@@ -80,8 +81,14 @@ export type SessionState = {
   refreshesSchema: boolean
   error: string | null
   pendingAnalyze: PendingAnalyze | null
+  /**
+   * The model that the user selected for this conversation. `null` uses the
+   * default AI connection and its default model.
+   */
+  model: ModelChoice | null
 
   setDraft: (draft: string) => void
+  setModel: (model: ModelChoice | null) => void
   /** Sends the text of the request field. */
   send: () => Promise<void>
   /**
@@ -119,6 +126,7 @@ const INITIAL = {
   refreshesSchema: false,
   error: null,
   pendingAnalyze: null,
+  model: null as ModelChoice | null,
 }
 
 const NOTES = {
@@ -429,6 +437,7 @@ export function createSession(): SessionStore {
             task,
             messages,
             refresh_schema: refreshSchema,
+            model: get().model,
           },
           new Channel<AssistantEvent>((event) => receive(id, tab, event)),
         )
@@ -544,6 +553,7 @@ export function createSession(): SessionStore {
       ...INITIAL,
 
       setDraft: (draft) => set({ draft }),
+      setModel: (model) => set({ model }),
 
       send: async () => {
         const text = get().draft.trim()

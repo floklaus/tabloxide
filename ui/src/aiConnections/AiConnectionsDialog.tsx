@@ -1,16 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { AiConnectionView } from './aiTypes'
 import { Modal } from '../connections/Modal'
 import { AiProviderLogo } from '../engines/BrandMark'
 import { Icon } from '../shell/icons'
 import { AddAiConnection } from './AddAiConnection'
 import { AiConnectionDetail } from './AiConnectionDetail'
-import {
-  listOf,
-  useAiConnectionStore,
-  type ModelsState,
-} from './aiConnectionStore'
+import { listOf, type ModelsState } from './aiConnectionStore'
 import { countText } from './modelFormat'
+import { useAiConnections } from './useAiConnections'
 
 type Props = {
   onClose: () => void
@@ -50,25 +47,11 @@ function statusOf(
  * shows the settings of the selected connection, or the form for a new one.
  */
 export function AiConnectionsDialog({ onClose, onShowPreferences }: Props) {
-  const connections = useAiConnectionStore((state) => state.connections)
-  const models = useAiConnectionStore((state) => state.models)
+  const source = useAiConnections()
+  const connections = source?.connections ?? null
+  const models = source?.models ?? {}
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [isAdding, setIsAdding] = useState(false)
-
-  useEffect(() => {
-    void useAiConnectionStore.getState().load()
-  }, [])
-
-  // Each connection with a key shows its state in the list. The stored list of
-  // models is enough for this, if it is not older than one day.
-  useEffect(() => {
-    const store = useAiConnectionStore.getState()
-    for (const view of connections ?? []) {
-      if (view.has_key && store.models[view.connection.id] === undefined) {
-        void store.loadModels(view.connection.id, false)
-      }
-    }
-  }, [connections])
 
   const selected =
     connections?.find((view) => view.connection.id === selectedId) ??

@@ -350,6 +350,27 @@
   font-weight: 600;
 }
 
+/* The model button in the bar of the assistant panel. A long name gets shorter. */
+/* The menu button gives the look of a title bar widget. The model button has a
+   border, as each other button of the panel. */
+.title-widget.assistant__model {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 14rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.assistant__model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ai-summary {
   display: flex;
   flex-wrap: wrap;
