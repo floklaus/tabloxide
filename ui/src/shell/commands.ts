@@ -18,7 +18,7 @@ import { isDirty, sqlTabForTools, useTabsStore } from '../tabs/tabsStore'
 import { useThemeStore } from '../theme/themeStore'
 import { THEME_LABELS, THEMES } from '../theme/theme'
 import { useWorkspaceStore } from '../workspace/workspaceStore'
-import { useShellStore } from './shellStore'
+import { canHide, useShellStore, type PanelId } from './shellStore'
 
 /** A function of the application that a menu, the palette, or a shortcut runs. */
 export type Command = {
@@ -34,6 +34,21 @@ export type Command = {
 }
 
 const shell = () => useShellStore.getState()
+
+/** The `data-area` of each panel. */
+const AREA_PANELS: Record<string, PanelId> = {
+  side: 'sidebar',
+  editor: 'editor',
+  results: 'results',
+  assistant: 'assistant',
+}
+
+/** The panel with the focus. Without one, the editor. */
+function focusedPanel(): PanelId {
+  const area =
+    document.activeElement?.closest<HTMLElement>('[data-area]')?.dataset.area
+  return (area && AREA_PANELS[area]) || 'editor'
+}
 
 /** The SQL tab of the commands. While an assistant tab is active, it is the last SQL tab. */
 function activeTab() {
@@ -451,6 +466,25 @@ export function buildCommands(): Command[] {
       shortcut: 'Ctrl+B',
       isEnabled: always,
       run: () => shell().togglePanel('sidebar'),
+    },
+    {
+      id: 'view.editor',
+      label: 'Show or hide the editor',
+      group: 'View',
+      isEnabled: () => !shell().panels.editor || canHide(shell(), 'editor'),
+      run: () => shell().togglePanel('editor'),
+    },
+    {
+      id: 'view.maximize',
+      label: 'Maximize the panel or restore the panels',
+      group: 'View',
+      shortcut: 'Ctrl+Shift+M',
+      isEnabled: always,
+      run: () => {
+        const { maximized, toggleMaximize, restorePanels } = shell()
+        if (maximized) restorePanels()
+        else toggleMaximize(focusedPanel())
+      },
     },
     {
       id: 'view.assistant',

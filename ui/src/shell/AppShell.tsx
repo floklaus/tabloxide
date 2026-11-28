@@ -182,6 +182,32 @@ function TabbedWork() {
   )
 }
 
+/** The panels of the shell and their containers, for the classes of the style sheet. */
+type ShellPanel =
+  'sidebar' | 'work' | 'column' | 'editor' | 'results' | 'assistant'
+
+/**
+ * Returns the class of a panel. The maximized panel gets `shell-panel--max`. The
+ * style sheet then hides each panel that is not it and does not contain it. The
+ * hidden panels stay in the page, so that they keep their state.
+ */
+function usePanelClass(): (panel: ShellPanel, state?: 'hidden' | '') => string {
+  const maximized = useShellStore((state) => state.maximized)
+  const position = useShellStore((state) => state.resultsPosition)
+  // Results that are a tab of the editor card fill the window with that card.
+  const target =
+    maximized === 'results' && position === 'tab' ? 'editor' : maximized
+  return (panel, state = '') =>
+    [
+      'shell-panel',
+      `shell-panel--${panel}`,
+      panel === target ? 'shell-panel--max' : '',
+      state === 'hidden' ? 'shell-panel--hidden' : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+}
+
 /** The column of the editor, with the results and the assistant below it if the layout says so. */
 function EditorColumn() {
   const panels = useShellStore((state) => state.panels)
@@ -192,6 +218,7 @@ function EditorColumn() {
   const showsResults = panels.results && position === 'below'
   const showsAssistant =
     panels.assistant && assistantPlacement === 'below-editor'
+  const panelClass = usePanelClass()
   const layout = useDefaultLayout({
     id: `${WORK_LAYOUT_ID}.column.${editorSize}`,
     panelIds: [
@@ -207,24 +234,36 @@ function EditorColumn() {
       defaultLayout={layout.defaultLayout}
       onLayoutChanged={layout.onLayoutChanged}
     >
-      <Panel id="editor" defaultSize={`${editorSize}%`} minSize="15%">
+      <Panel
+        id="editor"
+        defaultSize={`${editorSize}%`}
+        minSize="15%"
+        className={panelClass('editor', panels.editor ? '' : 'hidden')}
+      >
         {showsTabs ? <TabbedWork /> : <QueryEditor />}
       </Panel>
       {showsResults && (
         <>
           <Separator
-            className="separator"
+            className={`separator${panels.editor ? '' : ' shell-panel--hidden'}`}
             aria-label="Resize the editor and the results"
           />
-          <Panel id="results" minSize="15%">
+          <Panel id="results" minSize="15%" className={panelClass('results')}>
             <ResultsPane />
           </Panel>
         </>
       )}
       {showsAssistant && (
         <>
-          <Separator className="separator" aria-label="Resize the assistant" />
-          <Panel id="assistant" minSize="15%">
+          <Separator
+            className={`separator${panels.editor || showsResults ? '' : ' shell-panel--hidden'}`}
+            aria-label="Resize the assistant"
+          />
+          <Panel
+            id="assistant"
+            minSize="15%"
+            className={panelClass('assistant')}
+          >
             <AssistantPanel />
           </Panel>
         </>
@@ -238,6 +277,13 @@ function Work() {
   const showsBeside = useShellStore(
     (state) => state.panels.results && state.resultsPosition === 'beside',
   )
+  // Without the editor and without an assistant below it, the column is empty.
+  const editorHidden = useShellStore(
+    (state) =>
+      !state.panels.editor &&
+      !(state.panels.assistant && state.assistantPlacement === 'below-editor'),
+  )
+  const panelClass = usePanelClass()
   const layout = useDefaultLayout({
     id: `${WORK_LAYOUT_ID}.beside`,
     panelIds: showsBeside ? ['column', 'results'] : ['column'],
@@ -249,14 +295,19 @@ function Work() {
       defaultLayout={layout.defaultLayout}
       onLayoutChanged={layout.onLayoutChanged}
     >
-      <Panel id="column" defaultSize="55%" minSize="25%">
+      <Panel
+        id="column"
+        defaultSize="55%"
+        minSize="25%"
+        className={panelClass('column', editorHidden ? 'hidden' : '')}
+      >
         <EditorColumn />
       </Panel>
       <Separator
-        className="separator"
+        className={`separator${editorHidden ? ' shell-panel--hidden' : ''}`}
         aria-label="Resize the editor and the results"
       />
-      <Panel id="results" minSize="20%">
+      <Panel id="results" minSize="20%" className={panelClass('results')}>
         <ResultsPane />
       </Panel>
     </Group>
@@ -310,13 +361,19 @@ function useWorkspaceLifetime() {
 
 function SidebarPanel({ side }: { side: 'left' | 'right' }) {
   const width = useShellStore((state) => state.sidebarWidth)
+  const panelClass = usePanelClass()
   const separator = (
     <Separator className="separator" aria-label="Resize the sidebar" />
   )
   return (
     <>
       {side === 'right' && separator}
-      <Panel id="sidebar" defaultSize={`${width}px`} minSize="160px">
+      <Panel
+        id="sidebar"
+        defaultSize={`${width}px`}
+        minSize="160px"
+        className={panelClass('sidebar')}
+      >
         <Sidebar />
       </Panel>
       {side === 'left' && separator}
@@ -330,6 +387,8 @@ export function AppShell() {
   const sidebarWidth = useShellStore((state) => state.sidebarWidth)
   const assistantPlacement = useShellStore((state) => state.assistantPlacement)
   const showsAssistant = panels.assistant && assistantPlacement === 'right'
+  const maximized = useShellStore((state) => state.maximized)
+  const panelClass = usePanelClass()
   const mainLayout = useDefaultLayout({
     id: `${MAIN_LAYOUT_ID}.${sidebarWidth}`,
     panelIds: [
@@ -346,7 +405,7 @@ export function AppShell() {
       <TitleBar />
       <Banners />
       <Dialogs />
-      <div className="app-shell__body">
+      <div className="app-shell__body" data-maximized={maximized ?? undefined}>
         <LeftToolStrip />
         <Group
           key={sidebarWidth}
@@ -356,7 +415,7 @@ export function AppShell() {
           onLayoutChanged={mainLayout.onLayoutChanged}
         >
           {panels.sidebar && side === 'left' && <SidebarPanel side="left" />}
-          <Panel id="work" minSize="30%">
+          <Panel id="work" minSize="30%" className={panelClass('work')}>
             <Work />
           </Panel>
           {showsAssistant && (
@@ -365,7 +424,12 @@ export function AppShell() {
                 className="separator"
                 aria-label="Resize the assistant"
               />
-              <Panel id="assistant" defaultSize="28%" minSize="15%">
+              <Panel
+                id="assistant"
+                defaultSize="28%"
+                minSize="15%"
+                className={panelClass('assistant')}
+              >
                 <AssistantPanel />
               </Panel>
             </>

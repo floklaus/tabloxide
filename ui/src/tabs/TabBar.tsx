@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../connections/ConfirmDialog'
 import { disposeQueryStore } from '../query/queryStore'
 import { useWorkspaceStore } from '../workspace/workspaceStore'
 import { isDirty, useTabsStore, type Tab } from './tabsStore'
+import { PanelControls } from '../shell/PanelControls'
 
 const NO_CONNECTIONS: never[] = []
 
@@ -170,6 +171,8 @@ export function TabBar() {
       >
         +
       </button>
+      <span className="tabs__spacer" />
+      <PanelControls panel="editor" />
       {closing && (
         <ConfirmDialog
           title="Close the tab?"

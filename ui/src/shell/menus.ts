@@ -197,6 +197,7 @@ export function buildMenus(): Menu[] {
     label,
     shortcut: commandById(commands, commandId).shortcut,
     checked: shell.panels[panel],
+    disabled: !commandById(commands, commandId).isEnabled(),
     run: () => shell.togglePanel(panel),
   })
   const theme = useThemeStore.getState().theme
@@ -269,9 +270,14 @@ export function buildMenus(): Menu[] {
         separator,
         { kind: 'heading', label: 'Panels' },
         check('Sidebar', 'sidebar', 'view.sidebar'),
+        check('Editor', 'editor', 'view.editor'),
         check('Assistant', 'assistant', 'view.assistant'),
         check('Results', 'results', 'view.results'),
         check('Status bar', 'statusBar', 'view.status-bar'),
+        item(
+          'view.maximize',
+          shell.maximized ? 'Restore the panels' : 'Maximize the panel',
+        ),
         separator,
         {
           kind: 'submenu',

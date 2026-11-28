@@ -2,6 +2,8 @@
 
 export type Panels = {
   sidebar: boolean
+  /** The editor can hide when the results show in their own panel. */
+  editor: boolean
   assistant: boolean
   results: boolean
   statusBar: boolean
@@ -39,7 +41,13 @@ export const EDITOR_SIZE = { min: 20, max: 80 } as const
 export const MAX_LAYOUT_NAME = 40
 
 const STANDARD: LayoutSettings = {
-  panels: { sidebar: true, assistant: false, results: true, statusBar: true },
+  panels: {
+    sidebar: true,
+    editor: true,
+    assistant: false,
+    results: true,
+    statusBar: true,
+  },
   resultsPosition: 'below',
   assistantPlacement: 'right',
   sidebarSide: 'left',
@@ -56,6 +64,7 @@ export const BUILT_IN_LAYOUTS: SavedLayout[] = [
       ...STANDARD,
       panels: {
         sidebar: false,
+        editor: true,
         assistant: false,
         results: true,
         statusBar: false,
@@ -81,13 +90,17 @@ export function normalizeSettings(
   value: Partial<LayoutSettings> | undefined,
 ): LayoutSettings {
   const input = value ?? {}
+  const resultsPosition: ResultsPosition = ['below', 'beside', 'tab'].includes(
+    input.resultsPosition ?? '',
+  )
+    ? (input.resultsPosition as ResultsPosition)
+    : STANDARD.resultsPosition
+  const panels = { ...STANDARD.panels, ...input.panels }
+  // The work area always has the editor or the results in a panel of their own.
+  if (!panels.results || resultsPosition === 'tab') panels.editor = true
   return {
-    panels: { ...STANDARD.panels, ...input.panels },
-    resultsPosition: ['below', 'beside', 'tab'].includes(
-      input.resultsPosition ?? '',
-    )
-      ? (input.resultsPosition as ResultsPosition)
-      : STANDARD.resultsPosition,
+    panels,
+    resultsPosition,
     assistantPlacement:
       input.assistantPlacement === 'below-editor' ? 'below-editor' : 'right',
     sidebarSide: input.sidebarSide === 'right' ? 'right' : 'left',

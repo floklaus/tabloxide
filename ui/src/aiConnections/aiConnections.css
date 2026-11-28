@@ -407,3 +407,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The model button shrinks before the other buttons of the bar, so that the
+   buttons Maximize and Hide stay in a narrow assistant panel. */
+.assistant__bar > .menu-button:has(> .assistant__model) {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.assistant__bar > .menu-button > .assistant__model {
+  max-width: 100%;
+}

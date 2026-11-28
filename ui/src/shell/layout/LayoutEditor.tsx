@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../../connections/Modal'
-import { allLayouts, settingsOf, useShellStore } from '../shellStore'
+import { allLayouts, canHide, settingsOf, useShellStore } from '../shellStore'
 import { newLayoutId, takeRequestedLayout } from './layoutActions'
 import {
   describeSettings,
@@ -23,7 +23,7 @@ type Props = { onClose: () => void }
 type Pending =
   { kind: 'rename'; name: string; error: string | null } | { kind: 'delete' }
 
-const PANEL_OPTIONS: { key: keyof Panels | 'editor'; label: string }[] = [
+const PANEL_OPTIONS: { key: keyof Panels; label: string }[] = [
   { key: 'sidebar', label: 'Sidebar' },
   { key: 'editor', label: 'Editor' },
   { key: 'results', label: 'Results' },
@@ -305,12 +305,15 @@ export function LayoutEditor({ onClose }: Props) {
             <label key={option.key} className="field field--check">
               <input
                 type="checkbox"
-                checked={
-                  option.key === 'editor' ? true : draft.panels[option.key]
+                checked={draft.panels[option.key]}
+                // The work area needs the editor, or the results in a panel of
+                // their own.
+                disabled={
+                  option.key === 'editor' &&
+                  draft.panels.editor &&
+                  !canHide(draft, 'editor')
                 }
-                disabled={option.key === 'editor'}
                 onChange={(event) =>
-                  option.key !== 'editor' &&
                   change({
                     panels: {
                       ...draft.panels,

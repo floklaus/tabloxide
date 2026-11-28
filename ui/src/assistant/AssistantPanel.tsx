@@ -8,6 +8,7 @@ import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { SessionContext, useSession } from './sessionContext'
 import { EMPTY_HINT, PRIVACY_TEXT } from './sessionText'
+import { PanelControls } from '../shell/PanelControls'
 
 function PanelBody() {
   const hasKey = useAssistantStore((state) => state.hasKey)
@@ -53,6 +54,7 @@ function PanelBody() {
         >
           <Icon name="plus" size={16} />
         </button>
+        <PanelControls panel="assistant" />
       </div>
 
       <p className="pane__hint assistant__privacy">{PRIVACY_TEXT}</p>

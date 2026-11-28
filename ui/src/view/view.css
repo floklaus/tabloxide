@@ -561,3 +561,15 @@
 .history__results {
   flex: none;
 }
+
+/* The scope menu shrinks before the buttons of the header, so that the buttons
+   Maximize and Hide stay in a narrow side view. */
+.view__header > .menu-button:has(> .view__scope) {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.view__header > .menu-button > .view__scope {
+  max-width: 100%;
+}

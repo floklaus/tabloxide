@@ -631,6 +631,80 @@ describe('shortcuts', () => {
   })
 })
 
+describe('maximized and hidden panels', () => {
+  /** The panel element of the shell that contains the region `name`. */
+  const panelOf = (name: string) =>
+    screen.getByRole('region', { name }).closest('.shell-panel') as HTMLElement
+
+  test('Maximize fills the window with the results, and Restore returns the layout', async () => {
+    const user = renderShell()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Maximize the results' }),
+    )
+
+    const body = document.querySelector('.app-shell__body') as HTMLElement
+    expect(body).toHaveAttribute('data-maximized', 'results')
+    expect(panelOf('Results')).toHaveClass('shell-panel--max')
+    // The editor stays in the page, so that it keeps its state.
+    expect(screen.getByRole('region', { name: 'Editor' })).toBeInTheDocument()
+    expect(panelOf('Editor')).not.toHaveClass('shell-panel--max')
+
+    await user.click(screen.getByRole('button', { name: 'Restore the panels' }))
+
+    expect(body).not.toHaveAttribute('data-maximized')
+  })
+
+  test('Hide of the editor keeps it in the page, and the results take its place', async () => {
+    const user = renderShell()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Hide the editor' }),
+    )
+
+    expect(panelOf('Editor')).toHaveClass('shell-panel--hidden')
+    expect(screen.getByRole('region', { name: 'Editor' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Hide the results' }),
+    ).toBeEnabled()
+  })
+
+  test('the editor cannot hide while the results are hidden', async () => {
+    const user = renderShell()
+
+    await user.click(screen.getByRole('button', { name: 'Hide the results' }))
+
+    expect(screen.queryByRole('region', { name: 'Results' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Hide the editor' }),
+    ).toBeDisabled()
+  })
+
+  test('Ctrl+Shift+M maximizes the panel with the focus, and restores the layout', async () => {
+    const user = renderShell()
+    screen.getByRole('tab', { name: 'Plan' }).focus()
+
+    await user.keyboard('{Control>}{Shift>}m{/Shift}{/Control}')
+    expect(useShellStore.getState().maximized).toBe('results')
+
+    await user.keyboard('{Control>}{Shift>}m{/Shift}{/Control}')
+    expect(useShellStore.getState().maximized).toBeNull()
+  })
+
+  test('the View menu has the editor and the maximize command', async () => {
+    const user = renderShell()
+
+    const menu = await openMenu(user, 'View')
+
+    expect(
+      within(menu).getByRole('menuitemcheckbox', { name: /Editor/ }),
+    ).toBeChecked()
+    expect(
+      within(menu).getByRole('menuitem', { name: /Maximize the panel/ }),
+    ).toHaveTextContent('Ctrl+Shift+M')
+  })
+})
+
 describe('layouts', () => {
   test('the results can be a tab in the editor, and the user switches between the tabs', async () => {
     useShellStore.getState().setResultsPosition('tab')
@@ -680,6 +754,7 @@ describe('layouts', () => {
       assistantPlacement: 'below-editor',
       panels: {
         sidebar: true,
+        editor: true,
         assistant: true,
         results: true,
         statusBar: true,

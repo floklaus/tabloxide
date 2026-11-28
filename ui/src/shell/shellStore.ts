@@ -15,6 +15,24 @@ export type { Panels, ResultsPosition } from './layout/layoutModel'
 
 export type SidebarView = 'files' | 'schema' | 'git' | 'history' | 'sessions'
 
+/** The panels that can fill the window or hide. */
+export type PanelId = 'sidebar' | 'editor' | 'results' | 'assistant'
+
+/**
+ * `true` if the panel can hide now. The editor needs the results in a panel of
+ * their own, and the results need the editor: the work area is never empty.
+ */
+export function canHide(
+  state: Pick<LayoutSettings, 'panels' | 'resultsPosition'>,
+  panel: PanelId,
+): boolean {
+  if (!state.panels[panel]) return false
+  if (panel === 'editor') {
+    return state.panels.results && state.resultsPosition !== 'tab'
+  }
+  return true
+}
+
 const SIDEBAR_VIEWS: readonly SidebarView[] = [
   'files',
   'schema',
@@ -64,6 +82,14 @@ type ShellState = Persisted & {
   connectionEditing: ConnectionEditing | null
   /** The line and the column of the cursor in the editor, from 1. */
   cursor: { line: number; column: number } | null
+  /**
+   * The panel that fills the window. The other panels stay in the page, so that
+   * they keep their state. It is not stored: a new start shows the layout.
+   */
+  maximized: PanelId | null
+  /** Maximizes the panel, or restores the layout if the panel is maximized. */
+  toggleMaximize: (panel: PanelId) => void
+  restorePanels: () => void
 
   /** Shows the sidebar with `view`. */
   showSidebar: (view: SidebarView) => void
@@ -243,8 +269,13 @@ export const useShellStore = create<ShellState>((set, get) => {
       layoutId: matchingLayout(settings, get().customLayouts),
     })
   }
-  const setPanel = (panel: keyof Panels, value: boolean) =>
-    changeSettings({ panels: { ...get().panels, [panel]: value } })
+  const setPanel = (panel: keyof Panels, value: boolean) => {
+    if (!value && panel === 'editor' && !canHide(get(), 'editor')) return
+    // The results hide: the editor shows, so that the work area is not empty.
+    const editor = panel === 'results' && !value ? true : get().panels.editor
+    changeSettings({ panels: { ...get().panels, editor, [panel]: value } })
+    if (!value && get().maximized === panel) set({ maximized: null })
+  }
 
   return {
     ...load(),
@@ -252,7 +283,17 @@ export const useShellStore = create<ShellState>((set, get) => {
     preferencesTab: null,
     connectionEditing: null,
     cursor: null,
+    maximized: null,
 
+    toggleMaximize: (panel) => {
+      if (get().maximized === panel) {
+        set({ maximized: null })
+        return
+      }
+      if (!get().panels[panel]) setPanel(panel, true)
+      set({ maximized: panel })
+    },
+    restorePanels: () => set({ maximized: null }),
     showSidebar: (view) => {
       change({ sidebarView: view })
       if (!get().panels.sidebar) setPanel('sidebar', true)
@@ -273,9 +314,15 @@ export const useShellStore = create<ShellState>((set, get) => {
       const layout = allLayouts(get().customLayouts).find(
         (item) => item.id === id,
       )
-      if (layout) change({ ...layout.settings, layoutId: layout.id })
+      if (layout) {
+        change({ ...normalizeSettings(layout.settings), layoutId: layout.id })
+        set({ maximized: null })
+      }
     },
-    applySettings: (settings) => changeSettings(settings),
+    applySettings: (settings) => {
+      changeSettings(settings)
+      set({ maximized: null })
+    },
     saveLayout: (layout) => {
       if (layout.isBuiltIn) return
       const stored = { ...layout, settings: normalizeSettings(layout.settings) }
@@ -338,5 +385,6 @@ export function resetShellStore(): void {
     preferencesTab: null,
     connectionEditing: null,
     cursor: null,
+    maximized: null,
   })
 }

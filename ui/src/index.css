@@ -3811,3 +3811,59 @@ body {
   --chart-ramp-low: #0f4a96;
   --chart-ramp-high: #b6d5f8;
 }
+
+/* ---------- Maximized and hidden panels ---------- */
+
+/* A hidden panel stays in the page, so that it keeps its state, for example the
+   undo history of the editor. The panel beside it takes its space. The library of
+   the panels puts the class on the inner element. Its parent, with the attribute
+   `data-panel`, is the element that takes the space. */
+.shell-panel--hidden,
+[data-panel]:has(> .shell-panel--hidden) {
+  display: none !important;
+}
+
+/* A maximized panel fills the window. Each panel that is not it, and does not
+   contain it, hides. So do the handles between the panels. */
+.app-shell__body[data-maximized]
+  [data-panel]:has(> .shell-panel):not(:has(.shell-panel--max)) {
+  display: none !important;
+}
+
+.app-shell__body[data-maximized] .separator {
+  display: none !important;
+}
+
+/* The buttons Maximize and Hide at the end of the header of each panel. */
+.panel-controls {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.results__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.results__head > .results__views {
+  flex: 1;
+  min-width: 0;
+}
+
+.results__head > .panel-controls {
+  align-self: center;
+  padding-right: 4px;
+}
+
+.tabs__spacer {
+  flex: 1;
+}
+
+.tabs > .panel-controls {
+  align-self: center;
+  padding-right: 4px;
+}

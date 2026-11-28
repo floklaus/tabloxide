@@ -76,6 +76,15 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The AI assistant writes Cypher and knows the words of a graph.
 - `docs/user/neo4j.md` describes the connection.
 
+### Maximize and hide each panel
+
+- The side view, the editor, the results, and the assistant each have two buttons at the end of their header: **Maximize** and **Hide**.
+- A maximized panel fills the window. The other panels keep their state, for example the undo history of the editor. **Restore the panels** shows the layout again.
+- `Ctrl+Shift+M` maximizes the panel with the focus, and restores the layout. The View menu has the same command.
+- The editor can hide now, when the results show in their own panel. The results then take its place. The View menu and the layout editor have the check box **Editor**.
+- The editor and the results never hide both, so that the work area is never empty.
+- A new start shows the layout, not the maximized panel.
+
 ### Connections menu
 
 - The **Connections** menu has three sections: **Database**, **AI**, and **Git**. Each section has one item, and the item opens the screen of its section.

@@ -16,6 +16,7 @@ import { ViewHost } from '../views/ViewHost'
 import { AskAboutRows } from './AskAboutRows'
 import { useResultsViewStore, type ResultsView } from './resultsViewStore'
 import { countText } from '../lib/countText'
+import { PanelControls } from '../shell/PanelControls'
 
 const PREVIEW_LENGTH = 48
 const numberFormat = new Intl.NumberFormat('en-US')
@@ -424,19 +425,26 @@ export function ResultsPane() {
 
   return (
     <section className="pane results" aria-label="Results" data-area="results">
-      <div className="results__views" role="tablist" aria-label="Results views">
-        {views.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            className="results__view"
-            aria-selected={view === item.id}
-            onClick={() => setView(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="results__head">
+        <div
+          className="results__views"
+          role="tablist"
+          aria-label="Results views"
+        >
+          {views.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              className="results__view"
+              aria-selected={view === item.id}
+              onClick={() => setView(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <PanelControls panel="results" />
       </div>
       <div className="results__content">
         {view === 'results' && <Results />}

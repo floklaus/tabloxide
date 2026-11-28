@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
+import { PanelControls } from '../shell/PanelControls'
 import { Icon, type IconName } from '../shell/icons'
 import { MenuButton } from '../shell/menu/MenuButton'
 import type { MenuItem } from '../shell/menu/menuModel'
@@ -133,6 +134,7 @@ export function SideView<T extends string = string>({
             <Icon name="more" size={16} />
           </MenuButton>
         )}
+        <PanelControls panel="sidebar" />
       </div>
       {modes && (
         <div className="view__modes" role="tablist" aria-label={modes.label}>
