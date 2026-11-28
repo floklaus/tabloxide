@@ -309,7 +309,7 @@
       "y": 16180,
       "w": 1280,
       "h": 800,
-      "title": "Connections view"
+      "title": "Database connections (dialog, built on 2026-11-27)"
     },
     "GitView.dc.html": {
       "x": 1360,
@@ -537,9 +537,16 @@
     "aiconnections": {
       "x": 0,
       "y": 6920,
-      "text": "AI connections and model selection (proposal)",
+      "text": "AI connections and model selection (built on 2026-11-27, with differences)",
       "kind": "title1",
-      "maxW": 2520
+      "maxW": 3040
+    },
+    "connectionsbuilt": {
+      "x": 2600,
+      "y": 7200,
+      "w": 440,
+      "color": "orange",
+      "text": "Connections: built on 2026-11-27.\n\nAI connections, differences between the boards and the build:\n1. The form for a new connection is in the right part of the dialog 'AI connections', not in a second dialog.\n2. A check box makes a connection the default connection.\n3. The removal asks in the dialog.\n4. Each connection shows the mark of its service.\n5. The model menu of the assistant is a menu with radio items, as the connection menu of the title bar. The mark 'New' is at the right side of a row. The default model shows 'Default' and not 'New'.\n6. Only the Claude API is built. The other services show as planned.\n\nDatabase connections:\n7. The database connections use the same dialog: the list at the left side, the form of the selected connection at the right side. The board 'Database connections' is in the row 'View standards and view redesign'.\n8. The Connections side view, its button in the left tool strip, and the detail tab of a connection are gone. The boards with a tool strip do not show the button now.\n9. The Connections menu has three sections: Database, AI, and Git. Each section opens one screen.\n10. The marks of the engines and of the services have the colour of the text. They come from the package simple-icons. Each mark is a trademark of its owner."
     },
     "connectors": {
       "x": 0,
