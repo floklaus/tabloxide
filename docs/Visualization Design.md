@@ -618,6 +618,20 @@ Open points of stage 3:
 - **Two test files are too long.** `ChartView.test.tsx` and `chartData.test.ts` have more than 1,000 lines each. The rule of the project is a maximum of 800 lines.
 - **The design canvas has no board for stage 3.** The new chart types, the column profile, and the dialog of "Propose a chart" use the patterns of the boards of stage 2.
 
+### 15.12 Graph view as built
+
+The graph view (backlog item G5) came on 2026-11-28 with the Neo4j connector. It is a built-in view, not a view pack. The product owner asked for it in the same round as the connector.
+
+- **When.** The view accepts a result with a column of the type `NODE`, `RELATIONSHIP`, or `PATH`. It has the score 1, and such a result starts in it. The grid stays the first button of the view switch. Before, each result started in the grid. Now a view can say that a result shows best in it (`isDefaultFor`).
+- **Data.** The view reads the JSON form of section 12.4 of `Connector Design.md`, also in lists and paths. Each node and each relationship is in the graph one time. A connector of a different graph engine can use the same form.
+- **Limit.** A maximum of 500 nodes and 2000 relationships. A line above the graph tells the user when it shows a part, and when the result has more rows.
+- **Drawing.** The graph chart of ECharts, with the force layout or the circle layout. Each label has a colour of the chart palette, in the sequence of the first node with the label. More labels than colours share the grey category "Other". The legend is HTML above the canvas.
+- **Selection.** A click on a node or a relationship, or the list "Nodes", shows the labels, the type, the ends, and the properties. A selection uses the selection state of ECharts, thus the nodes stay in place.
+- **Accessibility.** The list "Nodes" is the keyboard path to each node. The canvas has a text with the numbers of the nodes, of the relationships, and of each label. The grid has the same data as a table.
+- **Grid.** A node shows as Cypher writes it, for example `(:Person {name: "Ann"})`. A copy of the cell and the CSV export keep the JSON.
+- **Tooltip.** ECharts writes a tooltip as HTML. Each text of the database in a tooltip is escaped.
+- **Not built.** "Expand neighbours", "Hide", "Copy as Cypher", and the hierarchy layout of the board "Graph database" of the design canvas.
+
 ## 16. Sources
 
 - Security guidelines of Apache ECharts: <https://echarts.apache.org/handbook/en/best-practices/security>

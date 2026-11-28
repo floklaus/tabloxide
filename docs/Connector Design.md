@@ -8,6 +8,8 @@ Status on 2026-11-25: the product owner decided that MongoDB is the first connec
 
 Status on 2026-11-28: the product owner decided that the InfluxDB connector supports InfluxDB 3 with SQL. Section 11 gives its design.
 
+Status on 2026-11-28, later: the product owner asked for a Neo4j connector with the graph view in the same round. Section 12 gives its design.
+
 ## 1. Why connectors
 
 Each database engine needs a driver. A driver in the Tabloxide program makes the installer larger and the build longer for all users, also for the users who do not use that engine. DuckDB, for example, is a C++ library that the build compiles from source.
@@ -277,3 +279,90 @@ Use `verify-full` for a cloud product. The modes `prefer` and `require` encrypt 
 - **The list of databases.** A connection reads one database. A list of the databases of a server needs the HTTP interface of Core and Enterprise.
 - **InfluxDB 1 and 2.** A connector with InfluxQL through the version 1 query interface can connect to them. It needs InfluxQL in the core for the full functions.
 - **Writes.** The line protocol is not in the scope.
+
+## 12. Neo4j, the third connector
+
+The product owner made this decision on 2026-11-28: the Neo4j connector and the graph view come in one round. This is backlog items G2 to G7.
+
+### 12.1 Cypher in the core
+
+The core knows the language `cypher` (`crates/core/src/cypher/`). Thus a Neo4j tab gets the guardrails of a known language. Before, each statement of an unknown language needed a confirmation, and the history did not record it.
+
+- A semicolon ends a statement. A semicolon in a string, in a name in backticks, or in a comment does not count.
+- The risk check reads the tokens of a statement. It does not parse Cypher. A label, a property, a map key, and a parameter are not keywords.
+- These are risks:
+  - `DROP` and `CREATE OR REPLACE`.
+  - A `DELETE`, `SET`, or `REMOVE` whose target has no condition. A condition is a property or an inline `WHERE` in the path of the target, or a `WHERE` that refers to a variable of that path. A path of `CREATE` is new, thus it has a condition. A map, a map projection, and a condition on a different path do not count.
+  - `ALTER`, `RENAME`, `STOP`, `TERMINATE`, `GRANT`, `DENY`, and `REVOKE`.
+  - `LOAD CSV`. This is the new risk `load-file`.
+  - A procedure that is not in the list of procedures that only read.
+- A result can stay open for pages only if the statement has no clause that writes and no unknown procedure.
+- A variable with the name of a keyword, for example `delete`, counts as the keyword. This asks for a confirmation that is not necessary, which is the safe direction.
+- A no-break space and other Unicode white space end a word, as in Neo4j.
+- An administration command counts in each part of a statement, for example `TERMINATE` after `SHOW TRANSACTIONS`.
+
+### 12.2 Bolt
+
+The connector has its own Bolt 5 client (`bolt.rs`, `packstream.rs`). The Rust driver `neo4rs` 0.8 speaks Bolt 4. It gives no summary of a statement, thus no plan, no element ids of Neo4j 5, no columns of an empty result, and no cancel.
+
+- The handshake asks for Bolt 5.0 to 5.8. A server without Bolt 5 gets the message that the connector needs Neo4j 5 or newer.
+- Bolt 5.1 and newer log on with LOGON after HELLO. Bolt 5.0 has the password in HELLO.
+- A read can stop for a cancel without a loss: the bytes of a message that is not complete stay in a buffer.
+- The decoder refuses a message larger than 256 MiB, values nested more than 128 levels deep, and more than 4 million values in one message. It also refuses a list or a map that is longer than its message.
+- A write that stops halfway marks the connection as broken.
+
+### 12.3 Statements
+
+- Each statement is a transaction of its own (auto-commit). The connector sends RUN and the first PULL of 1000 rows together.
+- A page asks for more rows with PULL only when the grid needs them.
+- A cancel and the end of the query timeout send RESET. The server stops the statement and undoes its changes. The measured time of a RESET was 0.09 seconds.
+- The query timeout is the limit for the start of a result, as for the other engines. The connector does not send it as the transaction timeout of the server, because the server also counts the time between two pages.
+- A request whose answers did not come, for example a page request that the service stopped, gets a RESET before the next request. An answer IGNORED, and a failure of DISCARD, also get a RESET. Thus the connection stays usable.
+- The close of an open result sends DISCARD. A new statement while the server still has rows ends the old result first. The server refuses a RUN in that state.
+- A read-only connection sends the access mode `r`. The server refuses each write.
+- The summary gives the counters of a change, for example "2 nodes created", and the warnings of the server. They are messages of the statement.
+- A syntax error gives its position from the line and the column of the message.
+
+### 12.4 Values
+
+| Value | Cell |
+| --- | --- |
+| Node | JSON: `{"id", "labels", "properties"}`. `id` is the element id of Neo4j 5. |
+| Relationship | JSON: `{"id", "type", "start", "end", "properties"}` |
+| Path | JSON: `{"nodes", "relationships"}`. Each relationship has its ends in its own direction. |
+| List, map | JSON |
+| Date, time, date and time, duration, point | The text of Cypher, for example `2024-01-02T03:04:05.123+01:00` and `P1Y2DT3H` |
+| Float | `1.0`, as Cypher writes it |
+
+A column of Cypher has no type. The type of a column comes from the values of its first 1000 rows: `NODE`, `RELATIONSHIP`, `PATH`, `INTEGER`, and the other names of Cypher. A column with more than one type is `ANY`.
+
+A time with a named zone shows in UTC with the name of the zone, because the connector has no time zone database.
+
+### 12.5 Catalog
+
+- The schema `nodes` has a relation for each label (`db.labels()`). The schema `relationships` has a relation for each type (`db.relationshipTypes()`).
+- The properties come from a sample of 100 nodes or relationships, with `valueType()` of Neo4j 5.13. A server without `valueType()` gives the names only. The detail has `columns_from_sample`.
+- The indexes and the constraints come from `SHOW INDEXES` and `SHOW CONSTRAINTS`, with the label as a parameter. A node key marks its properties as key columns.
+- A relationship type has its patterns as constraints of the kind `other`, for example `(:Person)-[:ACTED_IN]->(:Movie)`.
+- A label or a type in a statement of the connector is in backticks. A backtick in the name doubles. A name with a backslash goes into the statement as a parameter, because an old parser of Cypher reads a Unicode escape also in backticks.
+
+### 12.6 Plans
+
+- `EXPLAIN` gives the field `plan` of the summary. `PROFILE` gives the field `profile` with the rows and the database hits of each step. The rows of `PROFILE` do not stay in the memory of the connector.
+- The cost unit is the database hit. Neo4j Community gives no time for each step.
+- The original text is the table of the plan that Neo4j writes.
+- Hints: a read of all nodes, a Cartesian product, and an Eager step. A label scan below a filter on a property gives the hint "No index for the filter".
+
+### 12.7 Graph view
+
+The graph view (backlog item G5) draws the nodes and the relationships of a result. `Visualization Design.md`, section 15.12, gives the view.
+
+### 12.8 Open points
+
+- **The first release.** The tag `connector-neo4j-v0.1.0` builds the packages. The signed index needs the signature of the product owner.
+- **Clusters.** The connector does not route (`neo4j://`). It connects to one server. Neo4j Aura routes on the server.
+- **Other servers with Bolt.** Memgraph and other servers with Bolt 5 can work. No test proves them.
+- **Explicit transactions.** A script cannot have one transaction over more than one statement.
+- **Time zones.** A named time zone needs a time zone database in the connector.
+- **The review of 2026-11-28.** An independent review found three serious defects and seven of medium severity. All are corrected. Open from it: the graph view does not offer itself for a column of the type `LIST` or `ANY`, for example `RETURN nodes(p)`.
+

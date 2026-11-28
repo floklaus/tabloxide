@@ -100,12 +100,12 @@ A graph database has nodes and relationships. Its result can be a table, but it 
 | ID  | Item                                                                                                                                                                                         | Priority | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |
 | G1  | **Apache AGE through the PostgreSQL adapter.** AGE runs Cypher in a PostgreSQL function. Show the `agtype` values as nodes and relationships (F7). This is the smallest first step.            | Should   | M    |
-| G2  | **Cypher language.** Splitter, statement at the cursor, editor mode, and risk classifier for Cypher (F4, F5). Risks: `DETACH DELETE`, `DELETE` of all nodes, `DROP`, `LOAD CSV`, procedures.   | Must     | L    |
-| G3  | **Neo4j adapter (Bolt protocol).** Connect with TLS and a user or a token, run, cancel, read results in parts. Memgraph uses the same protocol and can use the same adapter.                   | Must     | L    |
-| G4  | **Graph values in the grid.** A node shows its labels and its properties. A relationship shows its type and its ends. A path shows its length. A click opens the details.                      | Must     | M    |
-| G5  | **Graph view.** A view that draws the nodes and the relationships of a result. It needs a limit for the number of nodes, a keyboard alternative, and the grid as the accessible form.          | Should   | XL   |
-| G6  | **Graph catalog.** Labels, relationship types, property keys, indexes, and constraints in the catalog tree (F9).                                                                              | Must     | M    |
-| G7  | **Plan read.** `EXPLAIN` and `PROFILE` of Cypher. `PROFILE` runs the statement, thus the rules of `EXPLAIN ANALYZE` apply.                                                                     | Could    | M    |
+| G2  | **Cypher language.** Splitter, statement at the cursor, editor mode, and risk classifier for Cypher (F4, F5). Risks: `DETACH DELETE`, `DELETE` of all nodes, `DROP`, `LOAD CSV`, procedures. Built on 2026-11-28 (`Connector Design.md`, section 12.1). | Must     | L    |
+| G3  | **Neo4j adapter (Bolt protocol).** Connect with TLS and a user or a token, run, cancel, read results in parts. Memgraph uses the same protocol and can use the same adapter. Built on 2026-11-28 as a connector with its own Bolt 5 client. Memgraph is not tested. | Must     | L    |
+| G4  | **Graph values in the grid.** A node shows its labels and its properties. A relationship shows its type and its ends. A path shows its length. A click opens the details. Built on 2026-11-28: the grid shows a node as Cypher writes it. | Must     | M    |
+| G5  | **Graph view.** A view that draws the nodes and the relationships of a result. It needs a limit for the number of nodes, a keyboard alternative, and the grid as the accessible form. Built on 2026-11-28 with the graph chart of Apache ECharts and a limit of 500 nodes. | Should   | XL   |
+| G6  | **Graph catalog.** Labels, relationship types, property keys, indexes, and constraints in the catalog tree (F9). Built on 2026-11-28: labels and types are two schemas. | Must     | M    |
+| G7  | **Plan read.** `EXPLAIN` and `PROFILE` of Cypher. `PROFILE` runs the statement, thus the rules of `EXPLAIN ANALYZE` apply. Built on 2026-11-28. | Could    | M    |
 | G8  | **Gremlin (Apache TinkerPop).** JanusGraph and Amazon Neptune use it. It is a second graph language with its own protocol.                                                                     | Could    | XL   |
 | G9  | **GQL.** The ISO standard for a graph query language. Examine it when the engines of this backlog support it.                                                                                  | Could    | S    |
 
@@ -172,7 +172,7 @@ An engine without a query language (V5, V9) does not fit the editor. Such an eng
 | 6   | **The InfluxDB versions.** Each version has a different language. Decided on 2026-11-28: version 3 with SQL. | T5          |
 | 7   | **The assistant and data without a fixed structure.** Can the assistant send field names that come from a sample of documents?                                                                            | D6, D8      |
 | 8   | **Text to vector:** a service, a model on the machine, or not at all.                                                                                                                                     | V8          |
-| 9   | **The graph view:** a library for the drawing, and the limit of nodes.                                                                                                                                    | G5          |
+| 9   | **The graph view:** a library for the drawing, and the limit of nodes. Decided on 2026-11-28: Apache ECharts, 500 nodes. | G5          |
 | 10  | **Installer size.** Each driver makes the installer larger and the build longer. Decide if all engines are in one installer.                                                                              | F15         |
 
 ## 10. Suggested sequence

@@ -44,7 +44,7 @@ The section `Unreleased` collects the changes after the last release. Before you
 ### Database connections
 
 - **Connections › Manage connections…** opens the database connections in a dialog. The dialog has the same form as the AI connections: the list at the left side and the selected connection at the right side.
-- The list shows the connections in groups by environment. Each connection has the mark of its database engine (PostgreSQL, DuckDB, MongoDB, or InfluxDB), its server or file, and the state of its last test. The mark **This tab** shows the connection of the current tab.
+- The list shows the connections in groups by environment. Each connection has the mark of its database engine, its server or file, and the state of its last test. The engines are PostgreSQL, DuckDB, MongoDB, InfluxDB, and Neo4j. The mark **This tab** shows the connection of the current tab.
 - The right side shows the form of the connection with its actions: **Use in the current tab**, **Test**, **Duplicate**, and **Delete**. The connection of the current tab also has **Disconnect the current tab** and **Read the schema again**.
 - **Add a connection** shows the form for a new connection in the dialog. **Test all connections** tests each connection.
 - The left tool strip does not have the button **Connections** now. The side view and the detail tab of a connection do not exist now.
@@ -63,6 +63,18 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The AI assistant knows that the SQL of InfluxDB only reads data, and it adds a condition on the time.
 - The connector does not write data, and a connection reads one database.
 - `docs/user/influxdb.md` describes the connection.
+
+### Neo4j and the graph view
+
+- The engine list has the connector **Neo4j**. It connects to Neo4j 5 and newer with the Bolt protocol, with a user and a password, and with the four TLS modes.
+- Tabloxide knows Cypher. A semicolon ends a statement, and Tabloxide asks you before a statement that deletes, drops, or changes data, or that reads a file. A statement with a password does not go into the history. The editor has the colours of Cypher, and a Cypher tab saves a `.cypher` file.
+- A result with nodes, relationships, or paths opens in the new **Graph** view. Each label has its colour. You can drag the nodes, zoom, and select a node or a relationship to see its properties. The list **Nodes** selects a node with the keyboard. The graph shows a maximum of 500 nodes.
+- The grid shows a node as Cypher writes it, for example `(:Person {name: "Ann"})`.
+- A large result comes in pages, and **Cancel** stops a statement. The counters of a change and the warnings of Neo4j are messages of the statement.
+- The schema view shows the node labels and the relationship types with their properties, indexes, constraints, and patterns.
+- **Explain** and **Explain and measure** show the plan with the rows and the database hits of each step.
+- The AI assistant writes Cypher and knows the words of a graph.
+- `docs/user/neo4j.md` describes the connection.
 
 ### Connections menu
 
@@ -97,7 +109,7 @@ This is the first release.
 - A workspace is a folder with your SQL files. The file `tabloxide.toml` in that folder holds the connection definitions without passwords.
 - You can add, edit, duplicate, delete, and test connections.
 - PostgreSQL and DuckDB are built in. A DuckDB connection opens a database file, or a database in memory.
-- Other engines come as connectors. MongoDB is the first connector, and InfluxDB 3 is the second one. See **Connectors and MongoDB** and **InfluxDB 3**.
+- Other engines come as connectors. MongoDB is the first connector, InfluxDB 3 is the second one, and Neo4j is the third one. See **Connectors and MongoDB**, **InfluxDB 3**, and **Neo4j and the graph view**.
 - A password is in the credential store of the operating system, or it comes from an environment variable.
 - A connection has an environment: development, staging, or production. The run controls show the environment.
 - A connection can be read-only.

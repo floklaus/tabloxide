@@ -6,7 +6,7 @@ Phase 1 of `docs/Implementation Plan.md` (milestones M0 to M6) is complete in co
 
 ## Functions
 
-- **Database engines:** PostgreSQL servers and DuckDB database files. A connection selects its engine. MongoDB and InfluxDB 3 come as connectors, which are separate programs.
+- **Database engines:** PostgreSQL servers and DuckDB database files. A connection selects its engine. MongoDB, InfluxDB 3, and Neo4j come as connectors, which are separate programs.
 - **DuckDB:** A DuckDB connection opens a database file, or a database in memory with the file name `:memory:`. A statement can read the CSV, Parquet, and JSON files of the workspace folder directly, for example `SELECT * FROM 'data.csv'`.
 
 - **Navigation:** The title bar has a menu bar with the menus File, Connections, Git, View, and Help. It also has widgets for the project, the connection of the tab, and the Git branch, and a command palette (`Ctrl+K`). Help › Search or run a command also opens the palette. The tool strip on the left selects the sidebar view: files, connections, schema, Git, history, or assistant sessions. The tool strip on the right shows the assistant.
@@ -47,6 +47,7 @@ To use the Git functions, install Git and make sure that `git` is in the `PATH`.
 - [Connector design](docs/Connector%20Design.md): how a separate program connects Tabloxide to a database engine.
 - [Backlog for more kinds of databases](docs/Database%20Kinds%20Backlog.md): the work to support relational, graph, time-series, document, and vector databases.
 - [InfluxDB 3](docs/user/influxdb.md): the connection settings, the SQL of InfluxDB, the catalog, and the plans.
+- [Neo4j](docs/user/neo4j.md): the connection settings, Cypher, the graph view, the catalog, and the plans.
 - [Troubleshooting](docs/user/troubleshooting.md): known problems and their solutions.
 - [Contribute to Tabloxide](CONTRIBUTING.md): the rules and the checks for a change.
 - [Security policy](SECURITY.md): how to report a vulnerability.
@@ -152,11 +153,12 @@ The integration tests of the PostgreSQL adapter start a PostgreSQL server in Doc
 cargo test -p tabloxide-adapter-postgres -- --ignored
 ```
 
-The connectors have the same kind of tests. They start MongoDB and InfluxDB 3 Core in Docker:
+The connectors have the same kind of tests. They start MongoDB, InfluxDB 3 Core, and Neo4j in Docker:
 
 ```sh
 cargo test -p tabloxide-connector-mongodb -- --ignored
 cargo test -p tabloxide-connector-influxdb -- --ignored
+cargo test -p tabloxide-connector-neo4j -- --ignored
 ```
 
 ## Repository layout
