@@ -75,6 +75,13 @@ fn official_connectors() -> Vec<EngineInfo> {
             default_port: Some(8181),
             capabilities,
         },
+        EngineInfo {
+            engine: Engine::new("neo4j"),
+            display_name: "Neo4j".to_owned(),
+            language: tabloxide_core::QueryLanguage::Cypher,
+            default_port: Some(7687),
+            capabilities,
+        },
     ]
 }
 
@@ -416,10 +423,10 @@ mod tests {
             .collect();
         assert_eq!(
             to_download,
-            ["influxdb"],
+            ["influxdb", "neo4j"],
             "MongoDB is installed, so it is not in the list to download"
         );
-        assert_eq!(list.len(), 3);
+        assert_eq!(list.len(), 4);
         assert_eq!(list[0].source, EngineSource::BuiltIn);
         assert_eq!(list[1].info.engine.as_str(), "mongodb");
         assert!(matches!(
@@ -448,8 +455,9 @@ mod tests {
 
         let list = registry(installed.path(), Some(development.path())).list();
 
-        // The built-in engine, the development connector, and InfluxDB to download.
-        assert_eq!(list.len(), 3);
+        // The built-in engine, the development connector, and two connectors to
+        // download.
+        assert_eq!(list.len(), 4);
         assert_eq!(list[2].source, EngineSource::Available);
         assert!(
             matches!(&list[1].source, EngineSource::Development { version, .. } if version == "0.0.1")

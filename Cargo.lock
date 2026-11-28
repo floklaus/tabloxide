@@ -6256,6 +6256,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "tabloxide-connector-neo4j"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "rcgen",
+ "rustls-native-certs",
+ "serde_json",
+ "tabloxide-connector-host",
+ "tabloxide-connector-sdk",
+ "tabloxide-core",
+ "tempfile",
+ "testcontainers-modules",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots",
+]
+
+[[package]]
 name = "tabloxide-connector-protocol"
 version = "0.1.0"
 dependencies = [

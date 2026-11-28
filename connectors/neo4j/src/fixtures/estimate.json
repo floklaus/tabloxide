@@ -1,0 +1,65 @@
+{
+  "plan": {
+    "args": {
+      "Order": "`p.name` ASC",
+      "planner-impl": "IDP",
+      "string-representation": "Cypher 5\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 5.26.34\n\n+-------------------------------+----+----------------------------------------------------+----------------+--------------+\n| Operator                      | Id | Details                                            | Estimated Rows | Ordered by   |\n+-------------------------------+----+----------------------------------------------------+----------------+--------------+\n| +ProduceResults               |  0 | `p.name`, `count(m)`                               |              1 |              |\n| |                             +----+----------------------------------------------------+----------------+              |\n| +Sort                         |  1 | `p.name` ASC                                       |              1 | `p.name` ASC |\n| |                             +----+----------------------------------------------------+----------------+--------------+\n| +EagerAggregation             |  2 | p.name AS `p.name`, count(m) AS `count(m)`         |              1 |              |\n| |                             +----+----------------------------------------------------+----------------+--------------+\n| +Filter                       |  3 | m.released > $autoint_0 AND (p:Person AND m:Movie) |              1 |              |\n| |                             +----+----------------------------------------------------+----------------+--------------+\n| +DirectedRelationshipTypeScan |  4 | (p)-[anon_0:ACTED_IN]->(m)                         |              3 |              |\n+-------------------------------+----+----------------------------------------------------+----------------+--------------+\n\nTotal database accesses: ?\n",
+      "runtime": "SLOTTED",
+      "runtime-impl": "SLOTTED",
+      "version": "5",
+      "Details": "`p.name`, `count(m)`",
+      "planner-version": "5.26.34",
+      "runtime-version": "5.26.34",
+      "Id": 0,
+      "EstimatedRows": 0.8999999999999999,
+      "planner": "COST"
+    },
+    "children": [
+      {
+        "args": {
+          "Order": "`p.name` ASC",
+          "Details": "`p.name` ASC",
+          "Id": 1,
+          "EstimatedRows": 0.8999999999999999
+        },
+        "children": [
+          {
+            "args": {
+              "Details": "p.name AS `p.name`, count(m) AS `count(m)`",
+              "Id": 2,
+              "EstimatedRows": 0.8999999999999999
+            },
+            "children": [
+              {
+                "args": {
+                  "Details": "m.released > $autoint_0 AND (p:Person AND m:Movie)",
+                  "Id": 3,
+                  "EstimatedRows": 0.8999999999999999
+                },
+                "children": [
+                  {
+                    "args": {
+                      "Details": "(p)-[anon_0:ACTED_IN]->(m)",
+                      "Id": 4,
+                      "EstimatedRows": 3.0
+                    },
+                    "identifiers": ["anon_0", "p", "m"],
+                    "operatorType": "DirectedRelationshipTypeScan@neo4j"
+                  }
+                ],
+                "identifiers": ["anon_0", "p", "m"],
+                "operatorType": "Filter@neo4j"
+              }
+            ],
+            "identifiers": ["`p.name`", "`count(m)`"],
+            "operatorType": "EagerAggregation@neo4j"
+          }
+        ],
+        "identifiers": ["`p.name`", "`count(m)`"],
+        "operatorType": "Sort@neo4j"
+      }
+    ],
+    "identifiers": ["`p.name`", "`count(m)`"],
+    "operatorType": "ProduceResults@neo4j"
+  }
+}

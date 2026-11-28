@@ -1,0 +1,60 @@
+{
+  "plan": {
+    "args": {
+      "planner-impl": "IDP",
+      "Details": "a, b",
+      "planner-version": "5.26.34",
+      "string-representation": "Cypher 5\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 5.26.34\n\n+--------------------+----+------------------------+----------------+\n| Operator           | Id | Details                | Estimated Rows |\n+--------------------+----+------------------------+----------------+\n| +ProduceResults    |  0 | a, b                   |              5 |\n| |                  +----+------------------------+----------------+\n| +CartesianProduct  |  1 |                        |              5 |\n| |\\                 +----+------------------------+----------------+\n| | +NodeByLabelScan |  2 | b:Movie                |              5 |\n| |                  +----+------------------------+----------------+\n| +Filter            |  3 | a.name = $autostring_0 |              1 |\n| |                  +----+------------------------+----------------+\n| +AllNodesScan      |  4 | a                      |             10 |\n+--------------------+----+------------------------+----------------+\n\nTotal database accesses: ?\n",
+      "runtime-version": "5.26.34",
+      "runtime": "SLOTTED",
+      "Id": 0,
+      "runtime-impl": "SLOTTED",
+      "EstimatedRows": 5.0,
+      "planner": "COST",
+      "version": "5"
+    },
+    "children": [
+      {
+        "args": {
+          "EstimatedRows": 5.0,
+          "Id": 1
+        },
+        "children": [
+          {
+            "args": {
+              "Details": "a.name = $autostring_0",
+              "Id": 3,
+              "EstimatedRows": 0.5
+            },
+            "children": [
+              {
+                "args": {
+                  "Details": "a",
+                  "Id": 4,
+                  "EstimatedRows": 10.0
+                },
+                "identifiers": ["a"],
+                "operatorType": "AllNodesScan@neo4j"
+              }
+            ],
+            "identifiers": ["a"],
+            "operatorType": "Filter@neo4j"
+          },
+          {
+            "args": {
+              "Details": "b:Movie",
+              "Id": 2,
+              "EstimatedRows": 5.0
+            },
+            "identifiers": ["b"],
+            "operatorType": "NodeByLabelScan@neo4j"
+          }
+        ],
+        "identifiers": ["a", "b"],
+        "operatorType": "CartesianProduct@neo4j"
+      }
+    ],
+    "identifiers": ["a", "b"],
+    "operatorType": "ProduceResults@neo4j"
+  }
+}

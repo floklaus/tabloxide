@@ -1,0 +1,114 @@
+{
+  "profile": {
+    "args": {
+      "Order": "`p.name` ASC",
+      "GlobalMemory": 1640,
+      "planner-impl": "IDP",
+      "Memory": 0,
+      "string-representation": "Cypher 5\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 5.26.34\n\n+-------------------------------+----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------+\n| Operator                      | Id | Details                                            | Estimated Rows | Rows | DB Hits | Memory (Bytes) | Page Cache Hits/Misses | Ordered by   |\n+-------------------------------+----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------+\n| +ProduceResults               |  0 | `p.name`, `count(m)`                               |              1 |    1 |       0 |              0 |                    0/0 |              |\n| |                             +----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+              |\n| +Sort                         |  1 | `p.name` ASC                                       |              1 |    1 |       0 |           1224 |                    0/0 | `p.name` ASC |\n| |                             +----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------+\n| +EagerAggregation             |  2 | p.name AS `p.name`, count(m) AS `count(m)`         |              1 |    1 |       1 |            536 |                    0/0 |              |\n| |                             +----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------+\n| +Filter                       |  3 | m.released > $autoint_0 AND (p:Person AND m:Movie) |              1 |    1 |       3 |                |                    0/0 |              |\n| |                             +----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------+\n| +DirectedRelationshipTypeScan |  4 | (p)-[anon_0:ACTED_IN]->(m)                         |              3 |    1 |       2 |                |                    0/0 |              |\n+-------------------------------+----+----------------------------------------------------+----------------+------+---------+----------------+------------------------+--------------+\n\nTotal database accesses: 6, total allocated memory: 1640\n",
+      "runtime": "SLOTTED",
+      "runtime-impl": "SLOTTED",
+      "version": "5",
+      "DbHits": 0,
+      "Details": "`p.name`, `count(m)`",
+      "planner-version": "5.26.34",
+      "runtime-version": "5.26.34",
+      "Id": 0,
+      "EstimatedRows": 0.8999999999999999,
+      "planner": "COST",
+      "PageCacheMisses": 0,
+      "Rows": 1,
+      "PageCacheHits": 0
+    },
+    "pageCacheMisses": 0,
+    "children": [
+      {
+        "args": {
+          "Order": "`p.name` ASC",
+          "Details": "`p.name` ASC",
+          "Memory": 1224,
+          "Id": 1,
+          "EstimatedRows": 0.8999999999999999,
+          "PageCacheMisses": 0,
+          "DbHits": 0,
+          "Rows": 1,
+          "PageCacheHits": 0
+        },
+        "pageCacheMisses": 0,
+        "children": [
+          {
+            "args": {
+              "Details": "p.name AS `p.name`, count(m) AS `count(m)`",
+              "Memory": 536,
+              "Id": 2,
+              "EstimatedRows": 0.8999999999999999,
+              "PageCacheMisses": 0,
+              "DbHits": 1,
+              "Rows": 1,
+              "PageCacheHits": 0
+            },
+            "pageCacheMisses": 0,
+            "children": [
+              {
+                "args": {
+                  "Details": "m.released > $autoint_0 AND (p:Person AND m:Movie)",
+                  "Id": 3,
+                  "PageCacheMisses": 0,
+                  "EstimatedRows": 0.8999999999999999,
+                  "DbHits": 3,
+                  "Rows": 1,
+                  "PageCacheHits": 0
+                },
+                "pageCacheMisses": 0,
+                "children": [
+                  {
+                    "args": {
+                      "Details": "(p)-[anon_0:ACTED_IN]->(m)",
+                      "Id": 4,
+                      "PageCacheMisses": 0,
+                      "EstimatedRows": 3.0,
+                      "DbHits": 2,
+                      "Rows": 1,
+                      "PageCacheHits": 0
+                    },
+                    "pageCacheMisses": 0,
+                    "dbHits": 2,
+                    "identifiers": ["anon_0", "p", "m"],
+                    "operatorType": "DirectedRelationshipTypeScan@neo4j",
+                    "rows": 1,
+                    "pageCacheHitRatio": 0.0,
+                    "pageCacheHits": 0
+                  }
+                ],
+                "dbHits": 3,
+                "identifiers": ["anon_0", "p", "m"],
+                "operatorType": "Filter@neo4j",
+                "rows": 1,
+                "pageCacheHitRatio": 0.0,
+                "pageCacheHits": 0
+              }
+            ],
+            "dbHits": 1,
+            "identifiers": ["`p.name`", "`count(m)`"],
+            "operatorType": "EagerAggregation@neo4j",
+            "rows": 1,
+            "pageCacheHitRatio": 0.0,
+            "pageCacheHits": 0
+          }
+        ],
+        "dbHits": 0,
+        "identifiers": ["`p.name`", "`count(m)`"],
+        "operatorType": "Sort@neo4j",
+        "rows": 1,
+        "pageCacheHitRatio": 0.0,
+        "pageCacheHits": 0
+      }
+    ],
+    "dbHits": 0,
+    "identifiers": ["`p.name`", "`count(m)`"],
+    "operatorType": "ProduceResults@neo4j",
+    "rows": 1,
+    "pageCacheHitRatio": 0.0,
+    "pageCacheHits": 0
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "plan": {
+    "args": {
+      "planner-impl": "IDP",
+      "Details": "m",
+      "planner-version": "5.26.34",
+      "string-representation": "Cypher 5\n\nPlanner COST\n\nRuntime SLOTTED\n\nRuntime version 5.26.34\n\n+------------------+----+-------------------------+----------------+\n| Operator         | Id | Details                 | Estimated Rows |\n+------------------+----+-------------------------+----------------+\n| +ProduceResults  |  0 | m                       |              1 |\n| |                +----+-------------------------+----------------+\n| +Filter          |  1 | m.released = $autoint_0 |              1 |\n| |                +----+-------------------------+----------------+\n| +NodeByLabelScan |  2 | m:Movie                 |             10 |\n+------------------+----+-------------------------+----------------+\n\nTotal database accesses: ?\n",
+      "runtime-version": "5.26.34",
+      "runtime": "SLOTTED",
+      "Id": 0,
+      "runtime-impl": "SLOTTED",
+      "EstimatedRows": 0.5,
+      "planner": "COST",
+      "version": "5"
+    },
+    "children": [
+      {
+        "args": {
+          "Details": "m.released = $autoint_0",
+          "Id": 1,
+          "EstimatedRows": 0.5
+        },
+        "children": [
+          {
+            "args": {
+              "Details": "m:Movie",
+              "Id": 2,
+              "EstimatedRows": 10.0
+            },
+            "identifiers": ["m"],
+            "operatorType": "NodeByLabelScan@neo4j"
+          }
+        ],
+        "identifiers": ["m"],
+        "operatorType": "Filter@neo4j"
+      }
+    ],
+    "identifiers": ["m"],
+    "operatorType": "ProduceResults@neo4j"
+  }
+}

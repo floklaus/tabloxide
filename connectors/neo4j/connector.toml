@@ -1,0 +1,8 @@
+engine = "neo4j"
+display_name = "Neo4j"
+version = "0.1.0"
+protocol = 1
+program = "tabloxide-connector-neo4j"
+language = "cypher"
+default_port = 7687
+publisher = "Tabloxide project"
