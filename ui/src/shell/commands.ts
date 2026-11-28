@@ -87,11 +87,15 @@ export async function newConnection(): Promise<void> {
   }
 }
 
-/** Sets the connection of the active tab and connects. `null` disconnects. */
+/**
+ * Sets the connection of the active tab and connects. `null` disconnects. If the
+ * editor has no SQL tab, a new tab gets the connection.
+ */
 export function switchConnection(connectionId: string | null): void {
-  const tab = activeTab()
-  if (!tab) return
-  useTabsStore.getState().setConnection(tab.id, connectionId)
+  const tabs = useTabsStore.getState()
+  const tabId = activeTab()?.id ?? (connectionId ? tabs.newTab() : null)
+  if (tabId === null) return
+  tabs.setConnection(tabId, connectionId)
   const query = activeQueryStore().getState()
   void (connectionId ? query.connect(connectionId) : query.disconnect())
 }

@@ -63,7 +63,7 @@ On macOS, use **Cmd** in place of **Ctrl**. **Help › Keyboard shortcuts** (**F
 
 Each view shows one of these states in its body. The header and the filter stay in their place.
 
-- **Empty.** The view has nothing to show yet. A sentence tells why, and a button fixes it. For example, the Schema view shows "Select a connection" when the tab has no connection.
+- **Empty.** The view has nothing to show yet. A sentence tells why, and one control fixes it. For example, the Schema view shows the select box **Select a connection** when the tab has no connection. Its menu is the connection menu of the title bar.
 - **No match.** The filter hides all rows. **Clear the filter** shows all rows again.
 - **Loading.** After 300 ms, grey rows show in place of the data. The rows that are already there stay.
 - **Error.** The error shows at the top of the body. It tells what failed. **Try again** reads the data again.

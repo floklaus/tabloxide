@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
-/** Empty: the view has nothing to show yet. One sentence, and one button that fixes it. */
+/**
+ * Empty: the view has nothing to show yet. One sentence, and one control that fixes
+ * it: the button of `action`, or the control in `children`.
+ */
 export function EmptyState({
   text,
   action,
+  children,
 }: {
   text: string
   action?: { label: string; run: () => void }
+  children?: ReactNode
 }) {
   return (
     <div className="view-state">
@@ -20,6 +25,7 @@ export function EmptyState({
           {action.label}
         </button>
       )}
+      {children}
     </div>
   )
 }

@@ -61,6 +61,12 @@
   min-width: 21rem;
 }
 
+/* The connection select in a view. It has a border, as a select box. */
+.title-widget--boxed {
+  max-width: 100%;
+  border: 1px solid var(--color-control-border);
+}
+
 .menu-popup__search {
   position: relative;
 }

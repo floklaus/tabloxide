@@ -419,14 +419,58 @@ describe('SchemaTree', () => {
     ).not.toBeInTheDocument()
   })
 
-  test('without a connection, the view says why and gives one action', async () => {
-    useWorkspaceStore.setState({ workspace: makeWorkspace([makeProfile()]) })
+  test('without a connection, the view says why and has the connection select of the title bar', async () => {
+    useWorkspaceStore.setState({
+      workspace: makeWorkspace([
+        makeProfile({ id: 'c1', name: 'Local shop' }),
+        makeProfile({ id: 'c2', name: 'Orders archive' }),
+      ]),
+    })
     render(<SchemaTree />)
 
     expect(screen.getByText(/The tab has no connection/)).toBeInTheDocument()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Select a connection' }),
+      screen.getByRole('button', { name: 'Connection: none' }),
     )
+    expect(useShellStore.getState().dialog).toBeNull()
+    expect(
+      screen.getByRole('searchbox', { name: 'Find a connection' }),
+    ).toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: /Orders archive/ }),
+    )
+
+    expect(useTabsStore.getState().tabs[0].connectionId).toBe('c2')
+    expect(screen.queryByText(/The tab has no connection/)).toBeNull()
+  })
+
+  test('the connection select says when the workspace has no connection', async () => {
+    useWorkspaceStore.setState({ workspace: makeWorkspace([]) })
+    render(<SchemaTree />)
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Connection: none' }),
+    )
+
+    expect(
+      screen.getByText('The workspace has no connection.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: /New connection…/ }),
+    ).toBeInTheDocument()
+  })
+
+  test('the connection select of an empty view opens the database connections', async () => {
+    useWorkspaceStore.setState({ workspace: makeWorkspace([makeProfile()]) })
+    render(<SchemaTree />)
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Connection: none' }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Manage connections…' }),
+    )
+
     expect(useShellStore.getState().dialog).toBe('connections')
   })
 

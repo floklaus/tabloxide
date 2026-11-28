@@ -27,23 +27,25 @@ type MenuButtonProps = {
    * row of a virtual list.
    */
   isFloating?: boolean
+  /** The width of a floating popup in pixels. */
+  floatingWidth?: number
 }
 
-/** The width of a floating popup. It stays in the window. */
+/** The default width of a floating popup. It stays in the window. */
 const FLOATING_WIDTH = 256
 
-function floatingStyle(button: HTMLElement | null): CSSProperties {
+function floatingStyle(
+  button: HTMLElement | null,
+  width: number,
+): CSSProperties {
   const rect = button?.getBoundingClientRect()
   if (!rect) return { position: 'fixed' }
-  const left = Math.max(
-    4,
-    Math.min(rect.left, window.innerWidth - FLOATING_WIDTH - 4),
-  )
+  const left = Math.max(4, Math.min(rect.left, window.innerWidth - width - 4))
   return {
     position: 'fixed',
     top: rect.bottom + 2,
     left,
-    width: FLOATING_WIDTH,
+    width,
   }
 }
 
@@ -56,6 +58,7 @@ export function MenuButton({
   items,
   header,
   isFloating = false,
+  floatingWidth = FLOATING_WIDTH,
 }: MenuButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -67,7 +70,7 @@ export function MenuButton({
   const [position, setPosition] = useState<CSSProperties>({})
   // A floating popup gets its position when it opens, from the place of the button.
   const open = () => {
-    if (isFloating) setPosition(floatingStyle(buttonRef.current))
+    if (isFloating) setPosition(floatingStyle(buttonRef.current, floatingWidth))
     setIsOpen(true)
   }
   const popup = (content: ReactNode) =>

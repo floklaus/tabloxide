@@ -60,8 +60,27 @@ export function ProjectWidget() {
   )
 }
 
-/** The connection of the active tab. The menu switches the connection. */
-export function ConnectionWidget() {
+/** The width of the connection menu in a side view, as in the title bar. */
+const CONNECTION_MENU_WIDTH = 336
+
+type ConnectionWidgetProps = {
+  /** The text of the button when the tab has no connection. */
+  emptyText?: string
+  /**
+   * `true` shows the select in a view, not in the title bar. The button has a
+   * border, and the menu stays in the window.
+   */
+  isInView?: boolean
+}
+
+/**
+ * The connection of the active tab. The menu switches the connection. The title
+ * bar shows it, and also a view that needs a connection.
+ */
+export function ConnectionWidget({
+  emptyText = 'No connection',
+  isInView = false,
+}: ConnectionWidgetProps) {
   const connections = useWorkspaceStore(
     (state) => state.workspace?.connections ?? NO_CONNECTIONS,
   )
@@ -79,7 +98,9 @@ export function ConnectionWidget() {
     <MenuButton
       label={label}
       menuLabel="Connection"
-      className="title-widget--connection"
+      className={`title-widget--connection${isInView ? ' title-widget--boxed' : ''}`}
+      isFloating={isInView}
+      floatingWidth={CONNECTION_MENU_WIDTH}
       header={() => (
         <div className="menu-popup__search">
           <Icon name="search" size={14} />
@@ -103,7 +124,10 @@ export function ConnectionWidget() {
             : [
                 {
                   kind: 'heading',
-                  label: 'No connection matches.',
+                  label:
+                    connections.length === 0
+                      ? 'The workspace has no connection.'
+                      : 'No connection matches.',
                 } as MenuItem,
               ]),
           separator,
@@ -122,9 +146,7 @@ export function ConnectionWidget() {
         className={`status-dot ${hasSession ? 'status-dot--on' : ''}`}
         aria-hidden="true"
       />
-      <span className="title-widget__text">
-        {active?.name ?? 'No connection'}
-      </span>
+      <span className="title-widget__text">{active?.name ?? emptyText}</span>
       {active && (
         <span className={`badge badge--${active.environment}`}>
           {active.environment}

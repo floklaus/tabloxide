@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../shell/icons'
 import { MenuButton } from '../shell/menu/MenuButton'
 import type { MenuItem } from '../shell/menu/menuModel'
 import { useShellStore } from '../shell/shellStore'
+import { ConnectionWidget } from '../shell/TitleWidgets'
 import { sqlTabOf, useTabsStore } from '../tabs/tabsStore'
 import { SideView } from '../view/SideView'
 import { useViewKeys, type KeyRow } from '../view/useViewKeys'
@@ -371,13 +372,9 @@ export function SchemaTree() {
   const body = () => {
     if (!connectionId) {
       return (
-        <EmptyState
-          text="The tab has no connection. Select a connection for the tab. The schema of that connection shows here."
-          action={{
-            label: 'Select a connection',
-            run: () => useShellStore.getState().openDialog('connections'),
-          }}
-        />
+        <EmptyState text="The tab has no connection. Select a connection for the tab. The schema of that connection shows here.">
+          <ConnectionWidget emptyText="Select a connection" isInView />
+        </EmptyState>
       )
     }
     return (

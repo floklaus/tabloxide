@@ -49,6 +49,8 @@ The section `Unreleased` collects the changes after the last release. Before you
 - **Add a connection** shows the form for a new connection in the dialog. **Test all connections** tests each connection.
 - The left tool strip does not have the button **Connections** now. The side view and the detail tab of a connection do not exist now.
 - The AI connections show the mark of the AI service before each connection.
+- The Schema view of a tab without a connection shows the select box **Select a connection**. Its menu is the connection menu of the title bar, and a selection connects the tab.
+- A selection in a connection menu opens a tab if the editor has no tab.
 
 ### Connections menu
 

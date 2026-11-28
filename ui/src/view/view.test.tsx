@@ -176,6 +176,19 @@ describe('the states of a view', () => {
     expect(retry).toHaveBeenCalled()
   })
 
+  test('an empty state can show a control of its own', () => {
+    render(
+      <EmptyState text="The tab has no connection.">
+        <select aria-label="Connection" />
+      </EmptyState>,
+    )
+
+    expect(screen.getByText('The tab has no connection.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('combobox', { name: 'Connection' }),
+    ).toBeInTheDocument()
+  })
+
   test('the empty states say why and give one action', async () => {
     const user = userEvent.setup()
     const select = vi.fn()
