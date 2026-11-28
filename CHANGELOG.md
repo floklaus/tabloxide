@@ -40,6 +40,11 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The tab **AI assistant** of the preferences shows the default connection and opens the AI connections. It does not have the model list and the key field now.
 - A request to an earlier model does not send a setting that the model refuses. Thus each model of the list can answer.
 
+### Marks of the connections
+
+- The Connections view shows the mark of the database engine before each connection: PostgreSQL, DuckDB, or MongoDB. Before, it showed a ring for a connection without a test. After a test, a small status mark is at the corner of the engine mark.
+- The AI connections show the mark of the AI service before each connection.
+
 ### Connections menu
 
 - The **Connections** menu has three sections: **Database**, **AI**, and **Git**. Each section has one item, and the item opens the screen of its section.

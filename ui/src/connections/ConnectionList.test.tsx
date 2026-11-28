@@ -78,6 +78,24 @@ describe('ConnectionList', () => {
     )
   })
 
+  test('a row starts with the mark of its engine, and has no status mark before a test', () => {
+    renderList([
+      makeProfile(),
+      makeProfile({ id: 'id-3', name: 'Archive', engine: 'mongodb' }),
+      makeProfile({ id: 'id-4', name: 'Other', engine: 'my-connector' }),
+    ])
+
+    // The engine of the application has its mark. The mark has no label, because
+    // the second line of the row gives the name of the engine.
+    expect(option('Local').querySelector('svg.brand-mark')).not.toBeNull()
+    expect(option('Archive').querySelector('svg.brand-mark')).not.toBeNull()
+    // An engine without a mark shows the database icon.
+    expect(option('Other').querySelector('svg.brand-mark')).toBeNull()
+    expect(option('Other').querySelector('.engine-mark svg')).not.toBeNull()
+    expect(screen.queryByRole('img', { name: 'Not tested' })).toBeNull()
+    expect(option('Local')).toHaveAccessibleName('Local, Not tested')
+  })
+
   test('the test of a row shows its status mark and its error', async () => {
     vi.mocked(commands.connectionTest).mockResolvedValue({
       status: 'ok',

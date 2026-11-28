@@ -384,6 +384,34 @@
   animation: status-turn 1s linear infinite;
 }
 
+/* The mark of a database engine or of an AI service, before the name of a
+   connection. A small status mark at its corner shows the state of the
+   connection. */
+.brand-mark {
+  flex: none;
+}
+
+.engine-mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text);
+}
+
+.engine-mark__status {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: inline-flex;
+  border-radius: 50%;
+  background: var(--color-bg);
+}
+
+.engine-mark__status svg {
+  width: 10px;
+  height: 10px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .status-mark--busy svg {
     animation: none;

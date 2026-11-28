@@ -98,6 +98,8 @@ describe('AI connections', () => {
     expect(claude).toHaveTextContent('Default')
     expect(claude).toHaveTextContent('Anthropic API · 8 models')
     expect(claude).toHaveAttribute('aria-current', 'true')
+    // The mark of the service is before the name.
+    expect(claude.querySelector('svg.brand-mark')).not.toBeNull()
     expect(
       within(list).getByRole('button', { name: /^Team/ }),
     ).toHaveTextContent('The key is not valid')

@@ -1,3 +1,4 @@
+import { EngineLogo } from '../engines/BrandMark'
 import { useMemo, useRef, useState } from 'react'
 import { newConnection, switchConnection } from '../shell/commands'
 import { Icon } from '../shell/icons'
@@ -168,7 +169,18 @@ export function ConnectionList() {
                       className="view-row view-row--two"
                       aria-label={`${profile.name}, ${state.label}`}
                     >
-                      <StatusMark status={state.status} label={state.label} />
+                      <span className="engine-mark">
+                        <EngineLogo engine={profile.engine ?? 'postgres'} />
+                        {/* A connection without a test shows only its engine. */}
+                        {state.status !== 'neutral' && (
+                          <span className="engine-mark__status">
+                            <StatusMark
+                              status={state.status}
+                              label={state.label}
+                            />
+                          </span>
+                        )}
+                      </span>
                       <span className="view-row__lines">
                         <span className="view-row__label">{profile.name}</span>
                         <span

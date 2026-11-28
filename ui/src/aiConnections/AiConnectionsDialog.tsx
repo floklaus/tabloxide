@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AiConnectionView } from './aiTypes'
 import { Modal } from '../connections/Modal'
+import { AiProviderLogo } from '../engines/BrandMark'
 import { Icon } from '../shell/icons'
 import { AddAiConnection } from './AddAiConnection'
 import { AiConnectionDetail } from './AiConnectionDetail'
@@ -112,6 +113,10 @@ export function AiConnectionsDialog({ onClose, onShowPreferences }: Props) {
                     }}
                   >
                     <span className="ai__item-head">
+                      <AiProviderLogo
+                        provider={view.connection.provider}
+                        size={14}
+                      />
                       <span className="ai__item-name">{name}</span>
                       {view.is_default && (
                         <span className="ai__default">Default</span>

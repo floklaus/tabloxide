@@ -31,6 +31,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-resizable-panels": "^4.22.1",
+    "simple-icons": "16.38.1",
     "sql-formatter": "15.9.0",
     "zustand": "^5.1.0"
   },

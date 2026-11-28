@@ -22,6 +22,8 @@ A status mark comes before the label of a row. Each state has a colour and a sha
 | Triangle | Warning | Old data, the session waits for you |
 | Diamond | Error | Failed, conflict |
 
+The Connections view shows the mark of the database engine before the name of a connection, for example the mark of PostgreSQL. A connection without a test shows only this mark. After a test, a small status mark is at the corner of the engine mark. An engine without a mark shows a database icon.
+
 ## 2. Detail in a preview tab
 
 The detail of a row opens in a tab of the editor area. Examples are the structure of a table, the settings of a connection, a commit, and a history entry.
