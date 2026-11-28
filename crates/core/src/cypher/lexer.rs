@@ -10,6 +10,8 @@ pub(crate) enum TokenKind {
     CloseParen,
     OpenBrace,
     CloseBrace,
+    OpenBracket,
+    CloseBracket,
     Colon,
     Dot,
     /// A line comment or a block comment.
@@ -30,12 +32,27 @@ pub(crate) struct Token {
     pub end: usize,
 }
 
-fn is_word_start(byte: u8) -> bool {
-    byte.is_ascii_alphabetic() || byte == b'_' || byte >= 0x80
+fn is_word_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
-fn is_word_part(byte: u8) -> bool {
-    is_word_start(byte) || byte.is_ascii_digit()
+/// `true` for a letter of a name. A character that is not ASCII is a letter, except
+/// white space such as the no-break space: Neo4j reads it as a space, thus it must
+/// end a word, for example in `DETACH\u{a0}DELETE`.
+fn is_word_char(c: char) -> bool {
+    if c.is_ascii() {
+        is_word_byte(c as u8)
+    } else {
+        !c.is_whitespace()
+    }
+}
+
+/// The offset after the name that starts at `start`.
+fn word_end(text: &str, start: usize) -> usize {
+    text[start..]
+        .char_indices()
+        .find(|(_, c)| !is_word_char(*c))
+        .map_or(text.len(), |(offset, _)| start + offset)
 }
 
 /// Returns the offset after a quoted section that starts at `start`. In a string, a
@@ -80,7 +97,8 @@ fn run_end(bytes: &[u8], start: usize, is_part: fn(u8) -> bool) -> usize {
         .map_or(bytes.len(), |offset| start + offset)
 }
 
-fn next_token(bytes: &[u8], start: usize) -> Token {
+fn next_token(text: &str, start: usize) -> Token {
+    let bytes = text.as_bytes();
     let token = |kind, end| Token { kind, start, end };
     let rest = &bytes[start..];
     match bytes[start] {
@@ -89,6 +107,8 @@ fn next_token(bytes: &[u8], start: usize) -> Token {
         b')' => token(TokenKind::CloseParen, start + 1),
         b'{' => token(TokenKind::OpenBrace, start + 1),
         b'}' => token(TokenKind::CloseBrace, start + 1),
+        b'[' => token(TokenKind::OpenBracket, start + 1),
+        b']' => token(TokenKind::CloseBracket, start + 1),
         b':' => token(TokenKind::Colon, start + 1),
         b'.' => token(TokenKind::Dot, start + 1),
         quote @ (b'\'' | b'"' | b'`') => token(TokenKind::Quoted, quoted_end(bytes, start, quote)),
@@ -100,16 +120,15 @@ fn next_token(bytes: &[u8], start: usize) -> Token {
         }
         b'$' => match bytes.get(start + 1) {
             Some(b'`') => token(TokenKind::Parameter, quoted_end(bytes, start + 1, b'`')),
-            _ => token(
-                TokenKind::Parameter,
-                run_end(bytes, start + 1, is_word_part),
-            ),
+            _ => token(TokenKind::Parameter, word_end(text, start + 1)),
         },
-        byte if is_word_start(byte) => token(TokenKind::Word, run_end(bytes, start, is_word_part)),
+        byte if byte.is_ascii_alphabetic() || byte == b'_' || byte >= 0x80 => {
+            token(TokenKind::Word, word_end(text, start))
+        }
         byte if byte.is_ascii_digit() => token(
             TokenKind::Other,
             // A number can have a fraction. A range such as `1..3` has two dots.
-            run_end(bytes, start, |b| b.is_ascii_alphanumeric() || b == b'_'),
+            run_end(bytes, start, is_word_byte),
         ),
         _ => token(TokenKind::Other, start + 1),
     }
@@ -117,15 +136,14 @@ fn next_token(bytes: &[u8], start: usize) -> Token {
 
 /// Returns the tokens of `text`. White space is not a token.
 pub(crate) fn tokenize(text: &str) -> Vec<Token> {
-    let bytes = text.as_bytes();
     let mut tokens = Vec::new();
     let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i].is_ascii_whitespace() {
-            i += 1;
+    while let Some(c) = text[i..].chars().next() {
+        if c.is_whitespace() {
+            i += c.len_utf8();
             continue;
         }
-        let token = next_token(bytes, i);
+        let token = next_token(text, i);
         i = token.end;
         tokens.push(token);
     }
@@ -215,17 +233,30 @@ mod tests {
     }
 
     #[test]
+    fn unicode_white_space_ends_a_word() {
+        assert_eq!(
+            kinds("DETACH\u{a0}DELETE n\u{3000}Ä"),
+            [
+                (TokenKind::Word, "DETACH"),
+                (TokenKind::Word, "DELETE"),
+                (TokenKind::Word, "n"),
+                (TokenKind::Word, "Ä"),
+            ]
+        );
+    }
+
+    #[test]
     fn a_range_and_a_property_keep_their_dots() {
         assert_eq!(
             kinds("[*1..3] n.name"),
             [
-                (TokenKind::Other, "["),
+                (TokenKind::OpenBracket, "["),
                 (TokenKind::Other, "*"),
                 (TokenKind::Other, "1"),
                 (TokenKind::Dot, "."),
                 (TokenKind::Dot, "."),
                 (TokenKind::Other, "3"),
-                (TokenKind::Other, "]"),
+                (TokenKind::CloseBracket, "]"),
                 (TokenKind::Word, "n"),
                 (TokenKind::Dot, "."),
                 (TokenKind::Word, "name"),

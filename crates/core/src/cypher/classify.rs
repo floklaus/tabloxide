@@ -28,8 +28,9 @@ const WRITE_WORDS: [&str; 20] = [
     "reallocate",
 ];
 
-/// The commands that change the settings of a database, a user, or the server.
-const ALTER_WORDS: [&str; 7] = [
+/// The commands that change the settings of a database, a user, or the server. They
+/// count in each part of a statement, for example `SHOW TRANSACTIONS … TERMINATE`.
+const ALTER_WORDS: [&str; 9] = [
     "alter",
     "rename",
     "stop",
@@ -37,10 +38,20 @@ const ALTER_WORDS: [&str; 7] = [
     "grant",
     "deny",
     "revoke",
+    "deallocate",
+    "reallocate",
 ];
 
-/// The words before `{` that start a subquery and not the properties of a pattern.
-const SUBQUERY_WORDS: [&str; 4] = ["call", "exists", "count", "collect"];
+/// The clauses that bind the variables of a pattern.
+const PATTERN_CLAUSES: [&str; 4] = ["match", "optional", "merge", "create"];
+
+/// The words that start a clause. They end the list of the targets of DELETE, SET,
+/// and REMOVE.
+const CLAUSE_WORDS: [&str; 22] = [
+    "match", "optional", "merge", "create", "where", "with", "return", "delete", "detach", "set",
+    "remove", "unwind", "call", "foreach", "union", "order", "skip", "limit", "yield", "load",
+    "use", "on",
+];
 
 /// Procedures that only read. The names are in lower case. The application does not
 /// know what a different procedure does.
@@ -76,8 +87,6 @@ struct Reading {
     words: Vec<String>,
     /// The names of the procedures of `CALL`, in lower case, for example `db.labels`.
     procedures: Vec<String>,
-    /// `true` if a pattern has properties, for example `(n:Person {name: 'Ann'})`.
-    has_pattern_properties: bool,
 }
 
 impl Reading {
@@ -90,12 +99,6 @@ impl Reading {
         self.words
             .windows(2)
             .any(|pair| pair[0] == first && pair[1] == second)
-    }
-
-    /// `true` if the statement has a condition that selects the nodes or the
-    /// relationships: `WHERE`, or properties in a pattern.
-    fn has_filter(&self) -> bool {
-        self.has("where") || self.has_pattern_properties
     }
 
     fn has_write(&self) -> bool {
@@ -154,53 +157,263 @@ fn read(statement: &str) -> Reading {
     let mut reading = Reading {
         words: Vec::new(),
         procedures: Vec::new(),
-        has_pattern_properties: false,
     };
     let kind = |index: usize| tokens.get(index).map(|token| token.kind);
     let mut index = 0;
     while let Some(token) = tokens.get(index) {
         let previous = index.checked_sub(1).and_then(kind);
-        match token.kind {
-            TokenKind::Word => {
-                let is_name = matches!(previous, Some(TokenKind::Colon | TokenKind::Dot))
-                    || kind(index + 1) == Some(TokenKind::Colon);
-                if !is_name {
-                    let word = text(statement, token).to_ascii_lowercase();
-                    let is_call = word == "call";
-                    reading.words.push(word);
-                    // `CALL {` and `CALL (` start a subquery. A name starts a procedure.
-                    if is_call
-                        && matches!(kind(index + 1), Some(TokenKind::Word | TokenKind::Quoted))
-                    {
-                        let (name, after) = dotted_name(statement, &tokens, index + 1);
-                        reading.procedures.push(name);
-                        index = after;
-                        continue;
-                    }
-                }
+        let is_name = matches!(previous, Some(TokenKind::Colon | TokenKind::Dot))
+            || kind(index + 1) == Some(TokenKind::Colon);
+        if token.kind == TokenKind::Word && !is_name {
+            let word = text(statement, token).to_ascii_lowercase();
+            let is_call = word == "call";
+            reading.words.push(word);
+            // `CALL {` and `CALL (` start a subquery. A name starts a procedure.
+            if is_call && matches!(kind(index + 1), Some(TokenKind::Word | TokenKind::Quoted)) {
+                let (name, after) = dotted_name(statement, &tokens, index + 1);
+                reading.procedures.push(name);
+                index = after;
+                continue;
             }
-            TokenKind::OpenBrace => {
-                let starts_subquery = match (previous, index.checked_sub(1)) {
-                    (Some(TokenKind::Word), Some(before)) => SUBQUERY_WORDS
-                        .iter()
-                        .any(|word| text(statement, &tokens[before]).eq_ignore_ascii_case(word)),
-                    // `CALL (n) {` gives the variables of the subquery in parentheses.
-                    (Some(TokenKind::CloseParen), _) => true,
-                    _ => false,
-                };
-                let is_in_pattern = matches!(
-                    previous,
-                    Some(TokenKind::Word | TokenKind::Quoted | TokenKind::OpenParen)
-                );
-                if is_in_pattern && !starts_subquery {
-                    reading.has_pattern_properties = true;
-                }
-            }
-            _ => {}
         }
         index += 1;
     }
     reading
+}
+
+/// The kind of an open bracket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Bracket {
+    /// The parentheses of a node in a pattern.
+    Node,
+    /// The brackets of a relationship in a pattern.
+    Relationship,
+    /// Other parentheses, for example of a function call or of an expression.
+    Paren,
+    /// A list, or a list comprehension.
+    List,
+    /// A map, a map projection, or a subquery.
+    Brace,
+}
+
+/// One path of a pattern: the variables that it binds, and if a condition selects
+/// its nodes or relationships.
+#[derive(Debug, Default)]
+struct Path {
+    is_filtered: bool,
+}
+
+/// Finds the targets of DELETE, SET, and REMOVE that no condition selects.
+///
+/// A target is a variable. Its path has a condition if a node or a relationship of
+/// the path has properties or an inline WHERE, or if a WHERE refers to a variable of
+/// the path. A path of CREATE is new, thus it counts as selected. A target that no
+/// path binds, for example the variable of FOREACH or UNWIND, has no condition.
+#[derive(Debug, Default)]
+struct Scope {
+    paths: Vec<Path>,
+    /// The path of each variable. The first binding counts.
+    bindings: std::collections::HashMap<String, usize>,
+    /// The variables that a WHERE refers to.
+    filtered_names: Vec<String>,
+    delete_targets: Vec<String>,
+    update_targets: Vec<String>,
+}
+
+impl Scope {
+    fn is_selected(&self, name: &str) -> bool {
+        self.filtered_names.iter().any(|filtered| filtered == name)
+            || self.bindings.get(name).is_some_and(|path| {
+                self.paths[*path].is_filtered
+                    || self.bindings.iter().any(|(other, other_path)| {
+                        other_path == path && self.filtered_names.contains(other)
+                    })
+            })
+    }
+
+    fn has_unselected(&self, targets: &[String]) -> bool {
+        targets.iter().any(|target| !self.is_selected(target))
+    }
+}
+
+/// The name of a variable token: a word, or a name in backticks.
+fn variable_name(statement: &str, token: &Token) -> Option<String> {
+    match token.kind {
+        TokenKind::Word => Some(text(statement, token).to_owned()),
+        TokenKind::Quoted if text(statement, token).starts_with('`') => {
+            Some(text(statement, token).trim_matches('`').replace("``", "`"))
+        }
+        _ => None,
+    }
+}
+
+/// Reads the patterns, the conditions, and the targets of a statement.
+#[allow(clippy::too_many_lines)]
+fn scope(statement: &str) -> Scope {
+    let tokens: Vec<Token> = tokenize(statement)
+        .into_iter()
+        .filter(|token| token.kind != TokenKind::Comment)
+        .collect();
+    let mut scope = Scope::default();
+    let mut stack: Vec<Bracket> = Vec::new();
+    let mut clause = String::new();
+    let mut path: Option<usize> = None;
+    // The depth and the kind of the target list of DELETE, SET, or REMOVE, and if
+    // the next word is a target.
+    let mut targets: Option<(usize, bool)> = None;
+    let mut expects_target = false;
+    let mut where_depth: Option<usize> = None;
+    let is_other = |index: usize, value: &str| {
+        tokens
+            .get(index)
+            .is_some_and(|token| token.kind == TokenKind::Other && text(statement, token) == value)
+    };
+    let new_path = |scope: &mut Scope, clause: &str| {
+        scope.paths.push(Path {
+            is_filtered: clause == "create",
+        });
+        scope.paths.len() - 1
+    };
+    for (index, token) in tokens.iter().enumerate() {
+        let previous = index.checked_sub(1).map(|before| &tokens[before]);
+        let depth = stack.len();
+        let in_pattern_clause = PATTERN_CLAUSES.contains(&clause.as_str());
+        match token.kind {
+            TokenKind::Word | TokenKind::Quoted => {
+                let is_name = matches!(
+                    previous.map(|token| token.kind),
+                    Some(TokenKind::Colon | TokenKind::Dot)
+                ) || tokens.get(index + 1).map(|token| token.kind)
+                    == Some(TokenKind::Colon)
+                    && !matches!(stack.last(), Some(Bracket::Node | Bracket::Relationship));
+                let word = text(statement, token).to_ascii_lowercase();
+                let is_keyword = token.kind == TokenKind::Word && !is_name;
+                if is_keyword && CLAUSE_WORDS.contains(&word.as_str()) {
+                    if depth == 0 || targets.is_some_and(|(at, _)| at == depth) {
+                        if depth == 0 {
+                            clause.clone_from(&word);
+                            path = None;
+                            where_depth = (word == "where").then_some(0);
+                        }
+                        targets = None;
+                    }
+                    match word.as_str() {
+                        "delete" => {
+                            targets = Some((depth, true));
+                            expects_target = true;
+                        }
+                        "set" | "remove" => {
+                            targets = Some((depth, false));
+                            expects_target = true;
+                        }
+                        "where"
+                            if matches!(
+                                stack.last(),
+                                Some(Bracket::Node | Bracket::Relationship)
+                            ) =>
+                        {
+                            if let Some(path) = path {
+                                scope.paths[path].is_filtered = true;
+                            }
+                        }
+                        "where" if depth > 0 => where_depth = where_depth.or(Some(depth)),
+                        _ => {}
+                    }
+                    continue;
+                }
+                let Some(name) = variable_name(statement, token) else {
+                    continue;
+                };
+                if expects_target && let Some((_, is_delete)) = targets {
+                    if is_delete {
+                        scope.delete_targets.push(name.clone());
+                    } else {
+                        scope.update_targets.push(name.clone());
+                    }
+                    expects_target = false;
+                }
+                if where_depth.is_some_and(|at| depth >= at) && !is_name {
+                    scope.filtered_names.push(name.clone());
+                }
+                // The variable of a node or a relationship of a pattern.
+                let is_first_in_bracket = matches!(
+                    previous.map(|token| token.kind),
+                    Some(TokenKind::OpenParen | TokenKind::OpenBracket)
+                );
+                if in_pattern_clause
+                    && is_first_in_bracket
+                    && matches!(stack.last(), Some(Bracket::Node | Bracket::Relationship))
+                {
+                    let current = *path.get_or_insert_with(|| new_path(&mut scope, &clause));
+                    scope.bindings.entry(name.clone()).or_insert(current);
+                }
+                // `p = (a)-->(b)` names a path.
+                if in_pattern_clause && depth == 0 && is_other(index + 1, "=") {
+                    let current = new_path(&mut scope, &clause);
+                    path = Some(current);
+                    scope.bindings.entry(name.clone()).or_insert(current);
+                }
+                // `WITH a AS b` gives `b` the path of `a`.
+                if word == "as"
+                    && let (Some(before), Some(after)) = (previous, tokens.get(index + 1))
+                    && let (Some(source), Some(alias)) = (
+                        variable_name(statement, before),
+                        variable_name(statement, after),
+                    )
+                    && let Some(source_path) = scope.bindings.get(&source).copied()
+                {
+                    scope.bindings.entry(alias).or_insert(source_path);
+                }
+            }
+            TokenKind::OpenParen => {
+                let is_call = previous.is_some_and(|before| {
+                    before.kind == TokenKind::Word && before.end == token.start
+                });
+                stack.push(if in_pattern_clause && depth == 0 && !is_call {
+                    Bracket::Node
+                } else {
+                    Bracket::Paren
+                });
+            }
+            TokenKind::OpenBracket => {
+                let follows_arrow = index
+                    .checked_sub(1)
+                    .is_some_and(|before| is_other(before, "-") || is_other(before, "<"));
+                stack.push(if in_pattern_clause && depth == 0 && follows_arrow {
+                    Bracket::Relationship
+                } else {
+                    Bracket::List
+                });
+            }
+            TokenKind::OpenBrace => {
+                if matches!(stack.last(), Some(Bracket::Node | Bracket::Relationship))
+                    && let Some(path) = path
+                {
+                    scope.paths[path].is_filtered = true;
+                }
+                stack.push(Bracket::Brace);
+            }
+            TokenKind::CloseParen | TokenKind::CloseBracket | TokenKind::CloseBrace => {
+                stack.pop();
+                if targets.is_some_and(|(at, _)| at > stack.len()) {
+                    targets = None;
+                }
+                if where_depth.is_some_and(|at| at > stack.len()) {
+                    where_depth = None;
+                }
+            }
+            TokenKind::Other if text(statement, token) == "," => {
+                if targets.is_some_and(|(at, _)| at == depth) {
+                    expects_target = true;
+                }
+                if in_pattern_clause && depth == 0 {
+                    path = None;
+                }
+            }
+            _ => {}
+        }
+    }
+    scope
 }
 
 /// The risk of the procedures of a statement.
@@ -239,15 +452,26 @@ pub fn classify_risk(statement: &str) -> Option<Risk> {
     {
         return Some(Risk::Overwrite);
     }
-    if reading.has("delete") && !reading.has_filter() {
-        return Some(Risk::DeleteWithoutWhere);
-    }
-    let changes_matches = reading.has("match") && (reading.has("set") || reading.has("remove"));
-    if changes_matches && !reading.has_filter() {
-        return Some(Risk::UpdateWithoutWhere);
-    }
+    // An administration command at the start: its SET is not a change of nodes.
     let first = reading.words.first().map(String::as_str);
     if first.is_some_and(|word| ALTER_WORDS.contains(&word)) {
+        return Some(Risk::Alter);
+    }
+    let scope = scope(statement);
+    if reading.has("delete")
+        && (scope.delete_targets.is_empty() || scope.has_unselected(&scope.delete_targets))
+    {
+        return Some(Risk::DeleteWithoutWhere);
+    }
+    let changes = reading.has("set") || reading.has("remove");
+    if changes && scope.has_unselected(&scope.update_targets) {
+        return Some(Risk::UpdateWithoutWhere);
+    }
+    if reading
+        .words
+        .iter()
+        .any(|word| ALTER_WORDS.contains(&word.as_str()))
+    {
         return Some(Risk::Alter);
     }
     if reading.has_pair("load", "csv") {
@@ -327,6 +551,71 @@ mod tests {
                 "{statement}"
             );
         }
+    }
+
+    #[test]
+    fn a_map_or_a_condition_on_a_different_node_does_not_select_the_target() {
+        let cases = [
+            (
+                "MATCH (p:Person) SET p.active = false RETURN p {.name, .active}",
+                Risk::UpdateWithoutWhere,
+            ),
+            (
+                "MATCH (n) WITH n, n {.*} AS snap DETACH DELETE n RETURN snap",
+                Risk::DeleteWithoutWhere,
+            ),
+            (
+                "WITH {batch: 1} AS cfg MATCH (n) DETACH DELETE n",
+                Risk::DeleteWithoutWhere,
+            ),
+            (
+                "MATCH (t:Tenant {id: 1}), (n) DETACH DELETE n",
+                Risk::DeleteWithoutWhere,
+            ),
+            (
+                "MATCH (a) WHERE a.id = 1 MATCH (n) DETACH DELETE n",
+                Risk::DeleteWithoutWhere,
+            ),
+            (
+                "MATCH (n) DETACH DELETE n RETURN [x IN [1, 2] WHERE x > 0]",
+                Risk::DeleteWithoutWhere,
+            ),
+            (
+                "MERGE (n:Person) SET n.active = false",
+                Risk::UpdateWithoutWhere,
+            ),
+            (
+                "UNWIND [(n:Person) | n] AS p SET p.x = 1",
+                Risk::UpdateWithoutWhere,
+            ),
+            ("MATCH (n) DETACH\u{a0}DELETE n", Risk::DeleteWithoutWhere),
+            ("DROP\u{a0}DATABASE x", Risk::Drop),
+            (
+                "SHOW TRANSACTIONS YIELD transactionId AS t WHERE t <> '' TERMINATE TRANSACTIONS t",
+                Risk::Alter,
+            ),
+        ];
+        for (statement, risk) in cases {
+            assert_eq!(classify_risk(statement), Some(risk), "{statement}");
+        }
+    }
+
+    #[test]
+    fn a_condition_on_the_path_of_the_target_selects_it() {
+        for statement in [
+            "MATCH (n)-[:WORKS_FOR]->(t:Tenant {id: 1}) DETACH DELETE n",
+            "MATCH (n:Person) WITH n WHERE n.age > 100 DETACH DELETE n",
+            "MATCH (n:Person WHERE n.name = 'Ann') SET n.x = 1",
+            "MATCH p = (a {id: 1})-[:R]->(b) DELETE p",
+            "MATCH (n {id: 1}) WITH n AS m SET m.x = 1",
+            "MATCH ()-[r:KNOWS {since: 2020}]->() DELETE r",
+            "MERGE (n:Person {name: 'Ann'}) ON MATCH SET n.seen = true",
+            "UNWIND $rows AS row MATCH (n {id: row.id}) SET n += row.props",
+            "MATCH (`my node` {id: 1}) DELETE `my node`",
+        ] {
+            assert_eq!(classify_risk(statement), None, "{statement}");
+        }
+        assert!(!is_pageable("MATCH (n)\u{a0}CREATE (m) RETURN m"));
     }
 
     #[test]
