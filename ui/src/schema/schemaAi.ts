@@ -93,6 +93,17 @@ export function firstRowsStatement(
       ? `MATCH (a)-[r:${quoted}]->(b) RETURN a, r, b LIMIT 100;`
       : `MATCH (n:${quoted}) RETURN n LIMIT 100;`
   }
+  if (language === 'sql-mysql') {
+    const quote = (part: string) => `\`${part.replace(/`/g, '``')}\``
+    return `select * from ${quote(schema)}.${quote(name)} limit 100;`
+  }
+  if (language === 'sql-tsql') {
+    const quote = (part: string) => `[${part.replace(/]/g, ']]')}]`
+    return `select top 100 * from ${quote(schema)}.${quote(name)};`
+  }
+  if (language === 'sql-oracle') {
+    return `select * from ${quoteIdentifier(schema)}.${quoteIdentifier(name)} fetch first 100 rows only;`
+  }
   return `select * from ${quoteIdentifier(schema)}.${quoteIdentifier(name)} limit 100;`
 }
 

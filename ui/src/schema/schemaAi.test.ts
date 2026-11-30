@@ -12,6 +12,18 @@ describe('firstRowsStatement', () => {
     ).toBe('select * from "public"."my ""table""" limit 100;')
   })
 
+  test('uses the quotes and the row limit of each SQL dialect', () => {
+    expect(
+      firstRowsStatement({ schema: 'shop', name: 'a`b' }, 'sql-mysql'),
+    ).toBe('select * from `shop`.`a``b` limit 100;')
+    expect(firstRowsStatement({ schema: 'dbo', name: 'a]b' }, 'sql-tsql')).toBe(
+      'select top 100 * from [dbo].[a]]b];',
+    )
+    expect(
+      firstRowsStatement({ schema: 'HR', name: 'EMPLOYEES' }, 'sql-oracle'),
+    ).toBe('select * from "HR"."EMPLOYEES" fetch first 100 rows only;')
+  })
+
   test('uses Cypher for a node label and for a relationship type', () => {
     expect(
       firstRowsStatement({ schema: 'nodes', name: 'Person' }, 'cypher'),

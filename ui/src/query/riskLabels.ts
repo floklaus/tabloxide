@@ -39,9 +39,17 @@ const CYPHER_LABELS: Partial<Record<Risk, string>> = {
     'The application does not know what this procedure does, so it cannot check the statement',
 }
 
+/** The words of a PL/SQL block or a T-SQL batch with several statements. */
+const BLOCK_LABELS: Partial<Record<Risk, string>> = {
+  unchecked:
+    'The block can change or remove data. The application cannot check each statement in it',
+}
+
 const LANGUAGE_LABELS: Partial<
   Record<QueryLanguage, Partial<Record<Risk, string>>>
 > = {
+  'sql-tsql': BLOCK_LABELS,
+  'sql-oracle': BLOCK_LABELS,
   'mongodb-shell': MONGODB_LABELS,
   cypher: CYPHER_LABELS,
 }

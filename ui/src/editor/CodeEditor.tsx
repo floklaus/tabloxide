@@ -13,7 +13,14 @@ import {
   indentWithTab,
 } from '@codemirror/commands'
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
-import { PostgreSQL, sql } from '@codemirror/lang-sql'
+import {
+  MSSQL,
+  MySQL,
+  PLSQL,
+  PostgreSQL,
+  sql,
+  type SQLDialect,
+} from '@codemirror/lang-sql'
 import { cypher } from '@codemirror/legacy-modes/mode/cypher'
 import {
   bracketMatching,
@@ -180,6 +187,14 @@ function preferenceExtensions(preferences: EditorPreferences): Extension[] {
 /** The syntax of Cypher. CodeMirror has it as a stream mode, without a parser. */
 const cypherLanguage = StreamLanguage.define(cypher)
 
+/** The CodeMirror dialect of each SQL language. */
+const SQL_DIALECTS: Record<string, SQLDialect> = {
+  sql: PostgreSQL,
+  'sql-mysql': MySQL,
+  'sql-tsql': MSSQL,
+  'sql-oracle': PLSQL,
+}
+
 /** The syntax and the completion of the query language. Each tab can have its own. */
 const languageCompartment = new Compartment()
 
@@ -189,14 +204,16 @@ function languageExtensions(
 ): Extension {
   const autocomplete = (context: CompletionContext) =>
     callbacks.current.completionSource?.(context) ?? null
+  const dialect = SQL_DIALECTS[language]
+  if (dialect) {
+    return [
+      EditorView.contentAttributes.of({ 'aria-label': 'SQL' }),
+      sql({ dialect }),
+      // The completion of the database joins the keyword completion of the language.
+      dialect.language.data.of({ autocomplete }),
+    ]
+  }
   switch (language) {
-    case 'sql':
-      return [
-        EditorView.contentAttributes.of({ 'aria-label': 'SQL' }),
-        sql({ dialect: PostgreSQL }),
-        // The completion of the database joins the keyword completion of the language.
-        PostgreSQL.language.data.of({ autocomplete }),
-      ]
     case 'mongodb-shell':
       // The MongoDB statements are JavaScript calls. The application runs no JavaScript.
       return [

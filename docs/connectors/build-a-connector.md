@@ -59,7 +59,7 @@ The assistant of Tabloxide uses the data of your connector. Your connector never
 - **The catalog is the structure that the AI gets.** The assistant reads `ListSchemas`, `ListRelations`, and `DescribeRelation`, and sends the names, the types, the indexes, and the constraints. Do not put values of rows into the catalog. A column has no default value in the text for the AI.
 - **Columns from a sample.** If your engine has no fixed structure, you can make the columns from a sample of documents. Then set `columns_from_sample` in `RelationDetail` (since minor version 2). Give the names and the types of the fields only, never a value. Tabloxide tells the AI and the user that the list can be incomplete.
 - **The plan.** If the capability `explain_plan` is true, the assistant asks `ReadPlan` for its plan analysis. The assistant uses the `text` of the answer. See "The execution plan" below.
-- **The language guide.** The assistant has a guide for `sql`, `mongodb-shell`, and `cypher`. For a different language it uses a general guide, and the user sees that the answers can be less exact. A connector cannot send its own guide, because Tabloxide does not send text of a connector to the AI service as instructions.
+- **The language guide.** The assistant has a guide for `sql`, `sql-mysql`, `sql-tsql`, `sql-oracle`, `mongodb-shell`, and `cypher`. For a different language it uses a general guide, and the user sees that the answers can be less exact. A connector cannot send its own guide, because Tabloxide does not send text of a connector to the AI service as instructions.
 
 ### The execution plan
 
@@ -82,7 +82,18 @@ The common form has these rules:
 
 ### Query languages
 
-`Describe` tells the query language of the engine. Tabloxide reads the statements of three languages for its checks: `sql`, `mongodb-shell`, and `cypher`. For a different language, Tabloxide asks the user before each run, and it does not write the statements into the history.
+`Describe` tells the query language of the engine. Tabloxide reads the statements of these languages for its checks:
+
+| Language | Engines | Special rules |
+| --- | --- | --- |
+| `sql` | PostgreSQL, DuckDB, InfluxDB 3 | Dollar quotes and `E''` strings. |
+| `sql-mysql` | MySQL, MariaDB | Backticks, `#` comments, backslash escapes, and `DELIMITER` lines. |
+| `sql-tsql` | SQL Server | `[ ]` names. A batch with `DECLARE`, `IF`, `WHILE`, or `BEGIN ... END`, and a routine definition, run up to a `GO` line. |
+| `sql-oracle` | Oracle Database | `q'[ ]'` strings. A PL/SQL block or unit runs up to a `/` line. |
+| `mongodb-shell` | MongoDB | The subset of section 10.2 of `Connector Design.md`. |
+| `cypher` | Neo4j | Cypher. |
+
+For a different language, Tabloxide asks the user before each run, and it does not write the statements into the history.
 
 ### Graph values
 

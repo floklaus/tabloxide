@@ -1,6 +1,7 @@
 //! Classification of statements.
 
-use super::lexer::{Token, TokenKind, tokenize};
+use super::Dialect;
+use super::lexer::{Token, TokenKind, tokenize_in};
 use serde::Serialize;
 
 const DATA_CHANGE_WORDS: [&str; 4] = ["insert", "update", "delete", "merge"];
@@ -26,13 +27,23 @@ const READ_WORDS: [&str; 8] = [
 /// statements of DuckDB: `FROM`, `DESCRIBE`, `SUMMARIZE`, `PIVOT`, and `UNPIVOT`.
 #[must_use]
 pub fn is_pageable(statement: &str) -> bool {
-    let tokens = tokenize(statement);
+    is_pageable_in(statement, Dialect::Standard)
+}
+
+/// `is_pageable` for a statement of `dialect`. MySQL also accepts `SHOW`, `DESCRIBE`,
+/// and `DESC`.
+#[must_use]
+pub fn is_pageable_in(statement: &str, dialect: Dialect) -> bool {
+    let tokens = tokenize_in(statement, dialect);
     let mut words = tokens.iter().filter(|t| t.kind == TokenKind::Word);
     let Some(first) = words.next() else {
         return false;
     };
     let is = |token: &Token, word: &str| token.is_word(statement, word);
     if READ_WORDS.iter().any(|w| is(first, w)) {
+        return true;
+    }
+    if dialect == Dialect::Mysql && ["show", "desc"].iter().any(|w| is(first, w)) {
         return true;
     }
     is(first, "with") && !words.any(|token| DATA_CHANGE_WORDS.iter().any(|w| is(token, w)))
@@ -43,7 +54,13 @@ pub fn is_pageable(statement: &str) -> bool {
 /// starts with a parenthesis.
 #[must_use]
 pub fn first_keyword(statement: &str) -> Option<String> {
-    let tokens = tokenize(statement);
+    first_keyword_in(statement, Dialect::Standard)
+}
+
+/// `first_keyword` for a statement of `dialect`.
+#[must_use]
+pub fn first_keyword_in(statement: &str, dialect: Dialect) -> Option<String> {
+    let tokens = tokenize_in(statement, dialect);
     let first = tokens.iter().find(|t| t.kind != TokenKind::Comment)?;
     (first.kind == TokenKind::Word).then(|| statement[first.start..first.end].to_ascii_lowercase())
 }
@@ -52,7 +69,13 @@ pub fn first_keyword(statement: &str) -> Option<String> {
 /// and quoted identifiers. The comparison ignores ASCII case.
 #[must_use]
 pub fn has_word(statement: &str, word: &str) -> bool {
-    tokenize(statement)
+    has_word_in(statement, word, Dialect::Standard)
+}
+
+/// `has_word` for a statement of `dialect`.
+#[must_use]
+pub fn has_word_in(statement: &str, word: &str, dialect: Dialect) -> bool {
+    tokenize_in(statement, dialect)
         .iter()
         .any(|token| token.is_word(statement, word))
 }
@@ -82,10 +105,10 @@ pub enum Risk {
 }
 
 /// The keywords of `statement` that are not in parentheses, in lower case.
-fn top_level_words(statement: &str) -> Vec<String> {
+fn top_level_words(statement: &str, dialect: Dialect) -> Vec<String> {
     let mut depth = 0_usize;
     let mut words = Vec::new();
-    for token in tokenize(statement) {
+    for token in tokenize_in(statement, dialect) {
         match token.kind {
             TokenKind::OpenParen => depth += 1,
             TokenKind::CloseParen => depth = depth.saturating_sub(1),
@@ -98,13 +121,71 @@ fn top_level_words(statement: &str) -> Vec<String> {
     words
 }
 
+/// Each keyword of `statement`, also in parentheses, in lower case.
+fn top_level_words_with_parens(statement: &str, dialect: Dialect) -> Vec<String> {
+    tokenize_in(statement, dialect)
+        .into_iter()
+        .filter(|token| token.kind == TokenKind::Word)
+        .map(|token| statement[token.start..token.end].to_ascii_lowercase())
+        .collect()
+}
+
 /// Returns the risk of a destructive statement, or `None` for a different statement.
 ///
 /// The function reads keywords only. It does not find a destructive statement in the
 /// body of a function or in dynamic SQL.
 #[must_use]
 pub fn classify_risk(statement: &str) -> Option<Risk> {
-    let words = top_level_words(statement);
+    classify_risk_in(statement, Dialect::Standard)
+}
+
+/// The verbs that make a PL/SQL block or a T-SQL batch destructive.
+const BLOCK_RISK_WORDS: [&str; 5] = ["drop", "truncate", "alter", "delete", "update"];
+
+/// Returns `true` if `first` starts a PL/SQL block or a T-SQL batch with control flow.
+fn starts_block(dialect: Dialect, first: &str, second: Option<&str>) -> bool {
+    match dialect {
+        Dialect::Oracle => first == "declare" || first == "begin",
+        Dialect::SqlServer => match first {
+            "declare" | "if" | "while" => true,
+            "begin" => !matches!(
+                second,
+                None | Some("tran" | "transaction" | "distributed" | "dialog" | "conversation")
+            ),
+            _ => false,
+        },
+        Dialect::Standard | Dialect::Mysql => false,
+    }
+}
+
+/// `classify_risk` for a statement of `dialect`.
+///
+/// - A PL/SQL block or a T-SQL batch has several statements. If one of its words is
+///   a destructive verb, its risk is `Unchecked`.
+/// - In MySQL, `LOAD DATA` reads a file, and `SELECT ... INTO OUTFILE` writes one.
+#[must_use]
+pub fn classify_risk_in(statement: &str, dialect: Dialect) -> Option<Risk> {
+    let words = top_level_words(statement, dialect);
+    let first = words.first()?;
+    if starts_block(dialect, first, words.get(1).map(String::as_str)) {
+        let all = top_level_words_with_parens(statement, dialect);
+        return all
+            .iter()
+            .any(|word| BLOCK_RISK_WORDS.contains(&word.as_str()))
+            .then_some(Risk::Unchecked);
+    }
+    if dialect == Dialect::Mysql {
+        if first == "load" {
+            return Some(Risk::LoadFile);
+        }
+        if first == "select"
+            && words
+                .iter()
+                .any(|word| word == "outfile" || word == "dumpfile")
+        {
+            return Some(Risk::WriteFile);
+        }
+    }
     let has_where = words.iter().any(|word| word == "where");
     // The primary verb of `WITH ... DELETE` is after the common table expressions.
     let verbs = [
@@ -138,13 +219,26 @@ pub fn classify_risk(statement: &str) -> Option<Risk> {
 /// string literal (for example in `dblink`).
 #[must_use]
 pub fn can_contain_password(statement: &str) -> bool {
-    tokenize(statement).iter().any(|token| match token.kind {
-        TokenKind::Word => token.is_word(statement, "password"),
-        TokenKind::Quoted => statement[token.start..token.end]
-            .to_ascii_lowercase()
-            .contains("password"),
-        _ => false,
-    })
+    can_contain_password_in(statement, Dialect::Standard)
+}
+
+/// `can_contain_password` for a statement of `dialect`. MySQL also has `IDENTIFIED BY`,
+/// and Oracle has `IDENTIFIED BY` for users and database links.
+#[must_use]
+pub fn can_contain_password_in(statement: &str, dialect: Dialect) -> bool {
+    let tokens = tokenize_in(statement, dialect);
+    let identified = dialect != Dialect::Standard
+        && tokens
+            .iter()
+            .any(|token| token.is_word(statement, "identified"));
+    identified
+        || tokens.iter().any(|token| match token.kind {
+            TokenKind::Word => token.is_word(statement, "password"),
+            TokenKind::Quoted => statement[token.start..token.end]
+                .to_ascii_lowercase()
+                .contains("password"),
+            _ => false,
+        })
 }
 
 #[cfg(test)]
@@ -269,5 +363,50 @@ mod tests {
         for (statement, expected) in cases {
             assert_eq!(can_contain_password(statement), expected, "{statement}");
         }
+    }
+
+    #[test]
+    fn blocks_with_a_destructive_verb_are_unchecked() {
+        let oracle = Dialect::Oracle;
+        assert_eq!(
+            classify_risk_in("BEGIN DELETE FROM t WHERE a = 1; END;", oracle),
+            Some(Risk::Unchecked)
+        );
+        assert_eq!(
+            classify_risk_in("BEGIN dbms_output.put_line('x'); END;", oracle),
+            None
+        );
+        assert_eq!(classify_risk_in("DROP TABLE t", oracle), Some(Risk::Drop));
+
+        let server = Dialect::SqlServer;
+        assert_eq!(
+            classify_risk_in("IF OBJECT_ID('t') IS NOT NULL DROP TABLE [t]", server),
+            Some(Risk::Unchecked)
+        );
+        assert_eq!(classify_risk_in("BEGIN TRAN", server), None);
+        assert_eq!(
+            classify_risk_in("DELETE FROM [t]", server),
+            Some(Risk::DeleteWithoutWhere)
+        );
+    }
+
+    #[test]
+    fn mysql_files_and_passwords() {
+        let mysql = Dialect::Mysql;
+        assert_eq!(
+            classify_risk_in("LOAD DATA INFILE 'a.csv' INTO TABLE t", mysql),
+            Some(Risk::LoadFile)
+        );
+        assert_eq!(
+            classify_risk_in("SELECT * FROM t INTO OUTFILE '/tmp/a'", mysql),
+            Some(Risk::WriteFile)
+        );
+        assert!(can_contain_password_in(
+            "CREATE USER u IDENTIFIED BY 'x'",
+            mysql
+        ));
+        assert!(!can_contain_password("CREATE USER u IDENTIFIED BY 'x'"));
+        assert!(is_pageable_in("SHOW TABLES", mysql));
+        assert!(!is_pageable("SHOW TABLES"));
     }
 }

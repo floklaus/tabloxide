@@ -1921,7 +1921,15 @@ export type QueryError_Serialize = {
 export type QueryLanguage = QueryLanguage_Serialize | QueryLanguage_Deserialize;
 
 /**  The query language of a database engine. */
-export type QueryLanguage_Deserialize = "sql" | 
+export type QueryLanguage_Deserialize = 
+/**  SQL of PostgreSQL, DuckDB, and InfluxDB 3. */
+"sql" | 
+/**  SQL of MySQL and MariaDB. */
+"sql-mysql" | 
+/**  Transact-SQL of Microsoft SQL Server. */
+"sql-tsql" | 
+/**  SQL and PL/SQL of Oracle Database. */
+"sql-oracle" | 
 /**  The subset of the MongoDB shell syntax in `crate::mongo`. */
 "mongodb-shell" | 
 /**  The language of graph databases such as Neo4j, in `crate::cypher`. */
@@ -1933,7 +1941,15 @@ export type QueryLanguage_Deserialize = "sql" |
 string;
 
 /**  The query language of a database engine. */
-export type QueryLanguage_Serialize = "sql" | 
+export type QueryLanguage_Serialize = 
+/**  SQL of PostgreSQL, DuckDB, and InfluxDB 3. */
+"sql" | 
+/**  SQL of MySQL and MariaDB. */
+"sql-mysql" | 
+/**  Transact-SQL of Microsoft SQL Server. */
+"sql-tsql" | 
+/**  SQL and PL/SQL of Oracle Database. */
+"sql-oracle" | 
 /**  The subset of the MongoDB shell syntax in `crate::mongo`. */
 "mongodb-shell" | 
 /**  The language of graph databases such as Neo4j, in `crate::cypher`. */

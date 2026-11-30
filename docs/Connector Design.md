@@ -154,7 +154,7 @@ The product owner made these decisions on 2026-11-25:
 
 - `Engine` becomes a name (backlog item F1). `postgres` and `duckdb` stay valid names, so the profiles in the workspaces do not change.
 - `Describe` gets new fields: the query language, the default port, and the editor mode. This is a minor change of protocol `v1`.
-- The core keeps the guardrails. Thus the core knows each query language: `sql` and `mongodb-shell`. A connector with a language that the core does not know gets the rule "ask before each run" (principle 4 of the backlog).
+- The core keeps the guardrails. Thus the core knows each query language: `sql` with its dialects `sql-mysql`, `sql-tsql`, and `sql-oracle`, `mongodb-shell`, and `cypher`. A connector with a language that the core does not know gets the rule "ask before each run" (principle 4 of the backlog).
 - The language gives the statement split, the statement at the cursor, the risk, the read check for pages, and the password check for the history.
 
 ### 10.2 MongoDB statements

@@ -6,6 +6,9 @@ import { useWorkspaceStore } from '../workspace/workspaceStore'
 /** The tags of a code block that belong to each query language. */
 const TAGS: Partial<Record<QueryLanguage, string[]>> = {
   sql: ['sql', 'postgresql', 'postgres', 'pgsql', 'plpgsql', 'duckdb'],
+  'sql-mysql': ['sql', 'mysql', 'mariadb'],
+  'sql-tsql': ['sql', 'tsql', 't-sql', 'mssql', 'sqlserver'],
+  'sql-oracle': ['sql', 'plsql', 'oracle'],
   'mongodb-shell': ['mongodb', 'mongo', 'mongosh', 'javascript', 'js'],
   cypher: ['cypher', 'neo4j', 'opencypher'],
 }
@@ -13,6 +16,9 @@ const TAGS: Partial<Record<QueryLanguage, string[]>> = {
 /** The languages for which the AI has a guide. */
 export const KNOWN_LANGUAGES: QueryLanguage[] = [
   'sql',
+  'sql-mysql',
+  'sql-tsql',
+  'sql-oracle',
   'mongodb-shell',
   'cypher',
 ]

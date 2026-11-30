@@ -2,6 +2,14 @@ import { describe, expect, test } from 'vitest'
 import { riskLabel } from './riskLabels'
 
 describe('riskLabel', () => {
+  test('names a block of PL/SQL or T-SQL that the application cannot check', () => {
+    expect(riskLabel('unchecked', 'sql-tsql')).toContain('The block can change')
+    expect(riskLabel('unchecked', 'sql-oracle')).toContain(
+      'The block can change',
+    )
+    expect(riskLabel('drop', 'sql-mysql')).toBe('DROP removes an object')
+  })
+
   test('uses the words of the query language', () => {
     expect(riskLabel('delete-without-where', 'sql')).toBe(
       'DELETE without WHERE removes all rows',

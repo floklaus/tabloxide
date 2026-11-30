@@ -179,6 +179,9 @@ function markResultClosed(tab: Tab | undefined): void {
 /** The tag of the code block of a statement in a plan request. */
 const PLAN_BLOCK_TAG: Partial<Record<QueryLanguage, string>> = {
   sql: 'sql',
+  'sql-mysql': 'sql',
+  'sql-tsql': 'sql',
+  'sql-oracle': 'sql',
   'mongodb-shell': 'mongodb',
   cypher: 'cypher',
 }
@@ -186,6 +189,10 @@ const PLAN_BLOCK_TAG: Partial<Record<QueryLanguage, string>> = {
 /** The line before a measured plan, with the command of the language. */
 const MEASURED_PLAN_SOURCE: Record<QueryLanguage, string> = {
   sql: 'Plan from EXPLAIN ANALYZE (measured times):',
+  'sql-mysql': 'Plan from EXPLAIN ANALYZE (measured times):',
+  'sql-tsql': 'Actual execution plan (measured values):',
+  'sql-oracle':
+    'Plan from DBMS_XPLAN with run-time statistics (measured values):',
   'mongodb-shell': 'Plan from explain("executionStats") (measured times):',
   cypher: 'Plan from PROFILE (measured values):',
   unknown: 'Plan from EXPLAIN ANALYZE (measured times):',
@@ -194,6 +201,8 @@ const MEASURED_PLAN_SOURCE: Record<QueryLanguage, string> = {
 /** The line before a plan with estimates, where it is not that of SQL. */
 const ESTIMATE_PLAN_SOURCE: Partial<Record<QueryLanguage, string>> = {
   'mongodb-shell': 'Plan from explain("queryPlanner") (estimates only):',
+  'sql-tsql': 'Estimated execution plan (estimates only):',
+  'sql-oracle': 'Plan from EXPLAIN PLAN (estimates only):',
 }
 
 /** Makes the request text for the analysis of a plan. */

@@ -1,13 +1,15 @@
 //! Finds the one table that a simple `SELECT` reads. The grid can change the rows
 //! of such a result, because each row is one row of that table.
 
-use super::lexer::{Token, TokenKind, tokenize};
+use super::Dialect;
+use super::lexer::{Token, TokenKind, tokenize_in};
 
 /// A name of the statement, as the statement writes it, without the quotes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SqlName {
     pub text: String,
-    /// `true` if the name is in double quotes. Then its case is exact.
+    /// `true` if the name is in quotes (`""`, backticks, or `[ ]`). Then its case is
+    /// exact.
     pub is_quoted: bool,
 }
 
@@ -107,13 +109,30 @@ const NOT_ALIAS: &[&str] = &[
 
 struct Reader<'a> {
     sql: &'a str,
+    dialect: Dialect,
     tokens: Vec<Token>,
     at: usize,
 }
 
+/// The text of a quoted identifier without its quotes, or `None` if `text` is not a
+/// quoted identifier of `dialect`.
+fn unquoted(text: &str, dialect: Dialect) -> Option<String> {
+    let quotes: &[(char, char)] = match dialect {
+        Dialect::Standard | Dialect::Oracle => &[('"', '"')],
+        Dialect::Mysql => &[('`', '`')],
+        Dialect::SqlServer => &[('"', '"'), ('[', ']')],
+    };
+    let (open, close) = quotes.iter().find(|(open, close)| {
+        text.len() >= 2 && text.starts_with(*open) && text.ends_with(*close)
+    })?;
+    let inner = &text[open.len_utf8()..text.len() - close.len_utf8()];
+    let doubled = format!("{close}{close}");
+    Some(inner.replace(&doubled, &close.to_string()))
+}
+
 impl<'a> Reader<'a> {
-    fn new(sql: &'a str) -> Self {
-        let mut tokens: Vec<Token> = tokenize(sql)
+    fn new(sql: &'a str, dialect: Dialect) -> Self {
+        let mut tokens: Vec<Token> = tokenize_in(sql, dialect)
             .into_iter()
             .filter(|token| token.kind != TokenKind::Comment)
             .collect();
@@ -123,7 +142,12 @@ impl<'a> Reader<'a> {
         {
             tokens.pop();
         }
-        Self { sql, tokens, at: 0 }
+        Self {
+            sql,
+            dialect,
+            tokens,
+            at: 0,
+        }
     }
 
     fn peek(&self) -> Option<&Token> {
@@ -160,7 +184,7 @@ impl<'a> Reader<'a> {
         is
     }
 
-    /// Reads a name: a word, or an identifier in double quotes.
+    /// Reads a name: a word, or a quoted identifier of the dialect.
     fn name(&mut self) -> Option<SqlName> {
         let token = *self.peek()?;
         let text = self.text(&token);
@@ -169,14 +193,10 @@ impl<'a> Reader<'a> {
                 text: text.to_owned(),
                 is_quoted: false,
             },
-            TokenKind::Quoted
-                if text.len() >= 2 && text.starts_with('"') && text.ends_with('"') =>
-            {
-                SqlName {
-                    text: text[1..text.len() - 1].replace("\"\"", "\""),
-                    is_quoted: true,
-                }
-            }
+            TokenKind::Quoted => SqlName {
+                text: unquoted(text, self.dialect)?,
+                is_quoted: true,
+            },
             _ => return None,
         };
         self.at += 1;
@@ -202,11 +222,38 @@ impl<'a> Reader<'a> {
         false
     }
 
+    /// Skips `TOP n`, `TOP (n)`, `PERCENT`, and `WITH TIES` of SQL Server.
+    fn skip_top(&mut self) {
+        if self.dialect != Dialect::SqlServer || !self.take_word("top") {
+            return;
+        }
+        if self.peek().is_some_and(|t| t.kind == TokenKind::OpenParen) {
+            while let Some(token) = self.peek().copied() {
+                self.at += 1;
+                if token.kind == TokenKind::CloseParen {
+                    break;
+                }
+            }
+        } else if self.peek().is_some_and(|t| t.kind == TokenKind::Other) {
+            self.at += 1;
+        }
+        self.take_word("percent");
+        if self.is_word("with")
+            && self
+                .tokens
+                .get(self.at + 1)
+                .is_some_and(|t| t.is_word(self.sql, "ties"))
+        {
+            self.at += 2;
+        }
+    }
+
     fn select_list(&mut self) -> Result<(), SourceIssue> {
         if self.is_word("distinct") {
             return Err(SourceIssue::Grouped);
         }
         self.take_word("all");
+        self.skip_top();
         loop {
             if !self.column() {
                 return Err(SourceIssue::Expression);
@@ -250,7 +297,7 @@ impl<'a> Reader<'a> {
         let Some(token) = self.peek() else { return };
         let is_alias = match token.kind {
             TokenKind::Word => !NOT_ALIAS.iter().any(|word| token.is_word(self.sql, word)),
-            TokenKind::Quoted => self.text(token).starts_with('"'),
+            TokenKind::Quoted => unquoted(self.text(token), self.dialect).is_some(),
             _ => false,
         };
         if is_alias {
@@ -295,7 +342,16 @@ impl<'a> Reader<'a> {
 ///
 /// Returns the cause if the statement has a different form.
 pub fn table_source(statement: &str) -> Result<TableSource, SourceIssue> {
-    let mut reader = Reader::new(statement);
+    table_source_in(statement, Dialect::Standard)
+}
+
+/// `table_source` for a statement of `dialect`. SQL Server also accepts `TOP`.
+///
+/// # Errors
+///
+/// Returns the cause if the statement has a different form.
+pub fn table_source_in(statement: &str, dialect: Dialect) -> Result<TableSource, SourceIssue> {
+    let mut reader = Reader::new(statement, dialect);
     if reader.take_word("table") {
         let source = reader.table()?;
         return if reader.peek().is_none() {
@@ -455,6 +511,46 @@ mod tests {
         assert_eq!(
             table_source("SELECT id FROM t WHERE a = 1 UNION SELECT id FROM u"),
             issue
+        );
+    }
+
+    #[test]
+    fn each_dialect_has_its_quoted_names() {
+        let mysql = table_source_in(
+            "SELECT `id`, b FROM `shop`.`order` WHERE id = 1 LIMIT 5",
+            Dialect::Mysql,
+        )
+        .unwrap();
+        assert_eq!(mysql.schema.map(|name| name.text).as_deref(), Some("shop"));
+        assert_eq!(mysql.table.text, "order");
+        assert!(mysql.table.is_quoted);
+
+        let server = table_source_in(
+            "SELECT TOP (100) [Id], [a]]b] FROM [dbo].[My Table] t ORDER BY Id",
+            Dialect::SqlServer,
+        )
+        .unwrap();
+        assert_eq!(server.schema.map(|name| name.text).as_deref(), Some("dbo"));
+        assert_eq!(server.table.text, "My Table");
+        assert!(
+            table_source_in(
+                "SELECT TOP 5 PERCENT WITH TIES * FROM t ORDER BY a",
+                Dialect::SqlServer
+            )
+            .is_ok()
+        );
+
+        let oracle = table_source_in(
+            "SELECT * FROM \"HR\".EMPLOYEES FETCH FIRST 10 ROWS ONLY",
+            Dialect::Oracle,
+        )
+        .unwrap();
+        assert_eq!(oracle.table.text, "EMPLOYEES");
+
+        // In MySQL, double quotes make a string, not a name.
+        assert_eq!(
+            table_source_in("SELECT \"a\" FROM t", Dialect::Mysql),
+            Err(SourceIssue::Expression)
         );
     }
 }

@@ -42,6 +42,30 @@ a row. Give each statement a condition on `time`, for example \
 data of the table. Use `date_bin(INTERVAL '5 minutes', time)` to group by time \
 intervals. Put a name with capital letters or special characters in double quotes.";
 
+/// What is special about the SQL of MySQL and MariaDB.
+const MYSQL_NOTE: &str = " Put a name with a space, a special character, or a reserved \
+word in backticks, not in double quotes. A double quote makes a string. A schema is a \
+database. Use LIMIT to limit the rows. Each statement commits at once (autocommit). \
+EXPLAIN FORMAT=TREE gives the plan, and EXPLAIN ANALYZE runs the statement. To define a \
+routine or a trigger with a body, write the complete CREATE statement. Do not write \
+DELIMITER lines.";
+
+/// What is special about the T-SQL of SQL Server.
+const TSQL_NOTE: &str = " Put a name with a space, a special character, or a reserved \
+word in square brackets. Use TOP or OFFSET ... FETCH to limit the rows. Each statement \
+commits at once, except in a transaction of BEGIN TRANSACTION. Variables \
+live for one batch: a script with DECLARE, IF, WHILE, or BEGIN ... END runs as one batch \
+up to a line with only GO. Put GO after each CREATE PROCEDURE, CREATE FUNCTION, CREATE \
+TRIGGER, and CREATE VIEW. Use the tag `sql` for each code block.";
+
+/// What is special about the SQL of Oracle Database.
+const ORACLE_NOTE: &str = " Oracle stores a name without quotes in capital letters. Put \
+a name with lowercase letters or special characters in double quotes. A schema is a \
+user. Use FETCH FIRST n ROWS ONLY to limit the rows, and FROM dual for a SELECT without \
+a table. End a SQL statement with a semicolon. A PL/SQL block (DECLARE or BEGIN) runs up \
+to a line with only a slash (/). CREATE of a procedure, a function, a package, a trigger, \
+or a type also runs up to such a line. Put that line after each of them. Each statement commits at once.";
+
 /// The guide of the MongoDB syntax of Tabloxide. The application runs no JavaScript,
 /// so the assistant must not write it.
 const MONGODB_GUIDE: &str = "Query language: the MongoDB shell syntax of Tabloxide, \
@@ -258,6 +282,9 @@ pub fn language_guide(language: QueryLanguage, engine: &str) -> String {
             SQL_GUIDE.replace("{engine}", engine) + INFLUXDB_NOTE
         }
         QueryLanguage::Sql => SQL_GUIDE.replace("{engine}", engine),
+        QueryLanguage::SqlMysql => SQL_GUIDE.replace("{engine}", engine) + MYSQL_NOTE,
+        QueryLanguage::SqlTsql => SQL_GUIDE.replace("{engine}", engine) + TSQL_NOTE,
+        QueryLanguage::SqlOracle => SQL_GUIDE.replace("{engine}", engine) + ORACLE_NOTE,
         QueryLanguage::MongodbShell => MONGODB_GUIDE.to_owned(),
         QueryLanguage::Cypher => CYPHER_GUIDE.replace("{engine}", engine),
         QueryLanguage::Unknown => GENERAL_GUIDE.replace("{engine}", engine),

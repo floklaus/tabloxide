@@ -1,4 +1,9 @@
-import { engineLanguage, findEngine, hasPlanView } from '../engines/engineStore'
+import {
+  engineLanguage,
+  findEngine,
+  hasPlanView,
+  isSqlLanguage,
+} from '../engines/engineStore'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { commands as backend } from '../bindings'
@@ -296,7 +301,7 @@ export function buildCommands(): Command[] {
       shortcut: 'Shift+Alt+F',
       isEnabled: () =>
         hasTab() &&
-        engineLanguage(activeConnection()?.engine ?? 'postgres') === 'sql',
+        isSqlLanguage(engineLanguage(activeConnection()?.engine ?? 'postgres')),
       run: () => activeEditor()?.format(),
     },
     // Connections

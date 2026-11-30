@@ -2,6 +2,7 @@ import {
   engineLanguage,
   findEngine,
   hasPlanView,
+  isSqlLanguage,
   serverLabel,
   useEngineStore,
 } from '../engines/engineStore'
@@ -243,7 +244,7 @@ export function QueryEditor() {
           onAiExplain={() => void explainSelection()}
           onAiKey={inlineChangeKey}
           completionSource={
-            language === 'sql'
+            isSqlLanguage(language)
               ? combineSources(
                   (context) => completeSql(context, tab.connectionId),
                   completeSnippets,

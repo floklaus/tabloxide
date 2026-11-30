@@ -21,6 +21,16 @@ describe('formatSql', () => {
     expect(result.ok && result.text).toBe('select\n  1;\n\nselect\n  2;\n')
   })
 
+  test('reads backticks of MySQL and brackets of SQL Server', () => {
+    const mysql = formatSql('select `a b` from `t`', 'mysql', 2)
+    const server = formatSql('select top 5 [a b] from [t]', 'sqlserver', 2)
+    const oracle = formatSql("select q'[x]' from dual", 'oracle', 2)
+
+    expect(mysql.ok && mysql.text).toContain('`a b`')
+    expect(server.ok && server.text).toContain('[a b]')
+    expect(oracle.ok).toBe(true)
+  })
+
   test('reads the syntax of DuckDB', () => {
     const result = formatSql("from 'data.csv' select a", 'duckdb', 2)
 

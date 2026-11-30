@@ -1,5 +1,7 @@
 //! A small SQL lexer. It finds the token borders that the splitter and the classifier need.
-//! It does not check the syntax.
+//! It does not check the syntax. Each dialect has its own quotes and comments.
+
+use super::Dialect;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TokenKind {
@@ -14,6 +16,9 @@ pub(crate) enum TokenKind {
     Quoted,
     /// A number, an operator, or a different character.
     Other,
+    /// A line that ends a statement and is not part of it: `/` in Oracle and `GO`
+    /// in SQL Server.
+    Separator,
 }
 
 /// One token. `start` and `end` are byte offsets.
@@ -65,12 +70,13 @@ fn line_comment_end(bytes: &[u8], start: usize) -> usize {
         .map_or(bytes.len(), |offset| start + offset)
 }
 
-/// PostgreSQL block comments can contain block comments.
-fn block_comment_end(bytes: &[u8], start: usize) -> usize {
+/// PostgreSQL and SQL Server block comments can contain block comments. With
+/// `nested` false, the first `*/` ends the comment.
+fn block_comment_end(bytes: &[u8], start: usize, nested: bool) -> usize {
     let mut depth = 0_usize;
     let mut i = start;
     while i < bytes.len() {
-        if bytes[i..].starts_with(b"/*") {
+        if bytes[i..].starts_with(b"/*") && (nested || depth == 0) {
             depth += 1;
             i += 2;
         } else if bytes[i..].starts_with(b"*/") {
@@ -130,52 +136,166 @@ fn number_end(bytes: &[u8], start: usize) -> usize {
         .map_or(bytes.len(), |offset| start + offset)
 }
 
-/// A string can have a one-letter prefix. Only the prefix `E` enables backslash escapes.
-fn prefixed_string_end(bytes: &[u8], start: usize, end: usize) -> Option<usize> {
+/// A string can have a one-letter prefix. In the standard dialect, only the prefix
+/// `E` enables backslash escapes. In MySQL, each string has backslash escapes.
+fn prefixed_string_end(bytes: &[u8], start: usize, end: usize, dialect: Dialect) -> Option<usize> {
     if end - start != 1 || bytes.get(end) != Some(&b'\'') {
         return None;
     }
+    let backslash = dialect == Dialect::Mysql;
     match bytes[start].to_ascii_lowercase() {
-        b'e' => Some(quoted_end(bytes, end, b'\'', true)),
-        b'b' | b'x' | b'n' => Some(quoted_end(bytes, end, b'\'', false)),
+        b'e' if dialect == Dialect::Standard => Some(quoted_end(bytes, end, b'\'', true)),
+        b'b' | b'x' | b'n' => Some(quoted_end(bytes, end, b'\'', backslash)),
         _ => None,
     }
 }
 
-fn next_token(bytes: &[u8], start: usize) -> Token {
+/// The closing delimiter of an Oracle quote such as `q'[text]'`.
+fn closing_delimiter(open: u8) -> u8 {
+    match open {
+        b'[' => b']',
+        b'{' => b'}',
+        b'<' => b'>',
+        b'(' => b')',
+        other => other,
+    }
+}
+
+/// Returns the offset after an Oracle quote `q'Xtext X'` or `nq'Xtext X'` that starts
+/// at `start`, or `None` if the word at `start..end` does not start such a quote.
+fn oracle_quote_end(bytes: &[u8], start: usize, end: usize) -> Option<usize> {
+    let word = bytes[start..end].to_ascii_lowercase();
+    if !(word == b"q" || word == b"nq") || bytes.get(end) != Some(&b'\'') {
+        return None;
+    }
+    let open = *bytes.get(end + 1)?;
+    let close = closing_delimiter(open);
+    let body = end + 2;
+    let found = bytes
+        .get(body..)?
+        .windows(2)
+        .position(|pair| pair == [close, b'\''])
+        .map_or(bytes.len(), |offset| body + offset + 2);
+    Some(found)
+}
+
+/// Returns `true` if the bytes from `start` to the end of the line are white space,
+/// or a line comment after white space.
+fn rest_of_line_is_empty(bytes: &[u8], start: usize) -> bool {
+    let end = line_comment_end(bytes, start);
+    let rest = &bytes[start..end];
+    let text = rest.trim_ascii_start();
+    text.is_empty() || text.starts_with(b"--")
+}
+
+/// Returns `true` if only white space is between the start of the line and `start`.
+fn is_line_start(bytes: &[u8], start: usize) -> bool {
+    bytes[..start]
+        .iter()
+        .rev()
+        .take_while(|&&byte| byte != b'\n')
+        .all(u8::is_ascii_whitespace)
+}
+
+/// Returns the end of a separator line that starts at `start`, or `None`.
+fn separator_end(bytes: &[u8], start: usize, dialect: Dialect) -> Option<usize> {
+    match dialect {
+        Dialect::Oracle if bytes[start] == b'/' => (is_line_start(bytes, start)
+            && rest_of_line_is_empty(bytes, start + 1))
+        .then_some(start + 1),
+        Dialect::SqlServer if bytes[start].eq_ignore_ascii_case(&b'g') => {
+            let end = word_end(bytes, start);
+            if !bytes[start..end].eq_ignore_ascii_case(b"go") || !is_line_start(bytes, start) {
+                return None;
+            }
+            // `GO 5` repeats the batch. The count is part of the separator.
+            let after_space = end + bytes[end..].iter().take_while(|b| **b == b' ').count();
+            let count_end = after_space
+                + bytes[after_space..]
+                    .iter()
+                    .take_while(|b| b.is_ascii_digit())
+                    .count();
+            let end = if count_end > after_space {
+                count_end
+            } else {
+                end
+            };
+            rest_of_line_is_empty(bytes, end).then_some(end)
+        }
+        _ => None,
+    }
+}
+
+fn word_token(bytes: &[u8], start: usize, dialect: Dialect) -> Token {
+    let end = word_end(bytes, start);
+    let quoted = match dialect {
+        Dialect::Oracle => oracle_quote_end(bytes, start, end)
+            .or_else(|| prefixed_string_end(bytes, start, end, dialect)),
+        _ => prefixed_string_end(bytes, start, end, dialect),
+    };
+    match quoted {
+        Some(string_end) => Token {
+            kind: TokenKind::Quoted,
+            start,
+            end: string_end,
+        },
+        None => Token {
+            kind: TokenKind::Word,
+            start,
+            end,
+        },
+    }
+}
+
+/// Returns the token that starts at `start`. `bytes[start]` is not white space.
+pub(crate) fn next_token(bytes: &[u8], start: usize, dialect: Dialect) -> Token {
     let token = |kind, end| Token { kind, start, end };
     let rest = &bytes[start..];
+    if let Some(end) = separator_end(bytes, start, dialect) {
+        return token(TokenKind::Separator, end);
+    }
+    let is_mysql = dialect == Dialect::Mysql;
     match bytes[start] {
         b';' => token(TokenKind::Semicolon, start + 1),
         b'(' => token(TokenKind::OpenParen, start + 1),
         b')' => token(TokenKind::CloseParen, start + 1),
-        b'\'' => token(TokenKind::Quoted, quoted_end(bytes, start, b'\'', false)),
-        b'"' => token(TokenKind::Quoted, quoted_end(bytes, start, b'"', false)),
-        b'-' if rest.starts_with(b"--") => {
+        b'\'' => token(TokenKind::Quoted, quoted_end(bytes, start, b'\'', is_mysql)),
+        b'"' => token(TokenKind::Quoted, quoted_end(bytes, start, b'"', is_mysql)),
+        b'`' if is_mysql => token(TokenKind::Quoted, quoted_end(bytes, start, b'`', false)),
+        b'[' if dialect == Dialect::SqlServer => {
+            token(TokenKind::Quoted, quoted_end(bytes, start, b']', false))
+        }
+        b'#' if is_mysql => token(TokenKind::Comment, line_comment_end(bytes, start)),
+        // In MySQL, `--` starts a comment only before white space.
+        b'-' if rest.starts_with(b"--")
+            && (!is_mysql || rest.get(2).is_none_or(u8::is_ascii_whitespace)) =>
+        {
             token(TokenKind::Comment, line_comment_end(bytes, start))
         }
         b'/' if rest.starts_with(b"/*") => {
-            token(TokenKind::Comment, block_comment_end(bytes, start))
+            let nested = matches!(dialect, Dialect::Standard | Dialect::SqlServer);
+            token(TokenKind::Comment, block_comment_end(bytes, start, nested))
         }
-        b'$' => match dollar_quote_end(bytes, start) {
+        b'$' if dialect == Dialect::Standard => match dollar_quote_end(bytes, start) {
             Some(end) => token(TokenKind::Quoted, end),
             // A parameter such as `$1`.
             None => token(TokenKind::Other, number_end(bytes, start + 1)),
         },
-        byte if is_word_start(byte) => {
-            let end = word_end(bytes, start);
-            match prefixed_string_end(bytes, start, end) {
-                Some(string_end) => token(TokenKind::Quoted, string_end),
-                None => token(TokenKind::Word, end),
-            }
-        }
+        byte if is_word_start(byte) => word_token(bytes, start, dialect),
         byte if byte.is_ascii_digit() => token(TokenKind::Other, number_end(bytes, start)),
         _ => token(TokenKind::Other, start + 1),
     }
 }
 
-/// Splits `sql` into tokens. The result does not contain whitespace.
+/// Splits `sql` into tokens of the standard dialect. The result does not contain
+/// whitespace.
+#[cfg(test)]
 pub(crate) fn tokenize(sql: &str) -> Vec<Token> {
+    tokenize_in(sql, Dialect::Standard)
+}
+
+/// Splits `sql` into tokens of `dialect`. The result does not contain whitespace.
+pub(crate) fn tokenize_in(sql: &str, dialect: Dialect) -> Vec<Token> {
     let bytes = sql.as_bytes();
     let mut tokens = Vec::new();
     let mut i = 0;
@@ -184,7 +304,7 @@ pub(crate) fn tokenize(sql: &str) -> Vec<Token> {
             i += 1;
             continue;
         }
-        let token = next_token(bytes, i);
+        let token = next_token(bytes, i, dialect);
         // An escape at the end of the text can put the end after the last byte.
         let end = token.end.min(bytes.len());
         tokens.push(Token { end, ..token });
@@ -294,5 +414,107 @@ mod tests {
     #[test]
     fn an_escape_at_the_end_stays_in_the_text() {
         assert_eq!(kinds("E'a\\"), vec![(TokenKind::Quoted, "E'a\\")]);
+    }
+
+    fn kinds_in(sql: &str, dialect: Dialect) -> Vec<(TokenKind, &str)> {
+        tokenize_in(sql, dialect)
+            .into_iter()
+            .map(|t| (t.kind, &sql[t.start..t.end]))
+            .collect()
+    }
+
+    #[test]
+    fn mysql_has_backticks_hash_comments_and_backslash_escapes() {
+        let mysql = Dialect::Mysql;
+        for case in ["`a;``b`", "'it\\'s;'", "\"a\\\";\"", "x'0A'", "N'a\\';'"] {
+            assert_eq!(
+                kinds_in(case, mysql),
+                vec![(TokenKind::Quoted, case)],
+                "{case}"
+            );
+        }
+        assert_eq!(
+            kinds_in("a # b;\nc --d\n-- e;\nf", mysql),
+            vec![
+                (TokenKind::Word, "a"),
+                (TokenKind::Comment, "# b;"),
+                (TokenKind::Word, "c"),
+                (TokenKind::Other, "-"),
+                (TokenKind::Other, "-"),
+                (TokenKind::Word, "d"),
+                (TokenKind::Comment, "-- e;"),
+                (TokenKind::Word, "f"),
+            ]
+        );
+        assert_eq!(
+            kinds_in("$$;", mysql),
+            vec![
+                (TokenKind::Other, "$"),
+                (TokenKind::Other, "$"),
+                (TokenKind::Semicolon, ";"),
+            ]
+        );
+    }
+
+    #[test]
+    fn sql_server_has_brackets_and_go_lines() {
+        let server = Dialect::SqlServer;
+        assert_eq!(
+            kinds_in("[a;]]b] N'c;'", server),
+            vec![(TokenKind::Quoted, "[a;]]b]"), (TokenKind::Quoted, "N'c;'")]
+        );
+        assert_eq!(
+            kinds_in("select 1\n  go\nselect go\nGO 3 -- again\ngo;", server),
+            vec![
+                (TokenKind::Word, "select"),
+                (TokenKind::Other, "1"),
+                (TokenKind::Separator, "go"),
+                (TokenKind::Word, "select"),
+                (TokenKind::Word, "go"),
+                (TokenKind::Separator, "GO 3"),
+                (TokenKind::Comment, "-- again"),
+                (TokenKind::Word, "go"),
+                (TokenKind::Semicolon, ";"),
+            ]
+        );
+    }
+
+    #[test]
+    fn oracle_has_q_quotes_and_slash_lines() {
+        let oracle = Dialect::Oracle;
+        for case in ["q'[it's; ]'", "Q'{a}'", "nq'!x;!'", "q'<a>'", "q'(b)'"] {
+            assert_eq!(
+                kinds_in(case, oracle),
+                vec![(TokenKind::Quoted, case)],
+                "{case}"
+            );
+        }
+        assert_eq!(
+            kinds_in("end;\n/\nselect 4 / 2 from dual\n /  \n", oracle),
+            vec![
+                (TokenKind::Word, "end"),
+                (TokenKind::Semicolon, ";"),
+                (TokenKind::Separator, "/"),
+                (TokenKind::Word, "select"),
+                (TokenKind::Other, "4"),
+                (TokenKind::Other, "/"),
+                (TokenKind::Other, "2"),
+                (TokenKind::Word, "from"),
+                (TokenKind::Word, "dual"),
+                (TokenKind::Separator, "/"),
+            ]
+        );
+        assert_eq!(
+            kinds_in("/* a /* b */ c", oracle),
+            vec![(TokenKind::Comment, "/* a /* b */"), (TokenKind::Word, "c")]
+        );
+    }
+
+    #[test]
+    fn the_standard_dialect_has_no_separator_lines() {
+        assert_eq!(
+            kinds("go\n/"),
+            vec![(TokenKind::Word, "go"), (TokenKind::Other, "/")]
+        );
     }
 }

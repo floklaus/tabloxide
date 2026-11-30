@@ -8,6 +8,11 @@ import {
 import { toMessage } from '../lib/errors'
 import { useWorkspaceStore } from '../workspace/workspaceStore'
 
+/** `true` for each dialect of SQL, for example `sql-mysql`. */
+export function isSqlLanguage(language: QueryLanguage_Serialize): boolean {
+  return language === 'sql' || language.startsWith('sql-')
+}
+
 /** Names of the engines when the list is not loaded, or when a connector is not installed. */
 const KNOWN_LABELS: Record<string, string> = {
   postgres: 'PostgreSQL',
