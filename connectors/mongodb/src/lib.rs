@@ -6,7 +6,9 @@
 //! command. The connector runs no JavaScript.
 
 mod catalog;
+mod commit;
 mod connect;
+mod edit;
 mod explain;
 mod plan;
 mod rows;
@@ -41,7 +43,7 @@ impl DbAdapter for MongoAdapter {
                 unix_socket: false,
                 file_database: false,
                 explain_plan: true,
-                row_edit: false,
+                row_edit: true,
                 measured_plan: true,
             },
         }

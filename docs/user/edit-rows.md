@@ -12,17 +12,17 @@ This document tells you how to change cells, delete rows, and add rows in the re
 
 ## 1. Which results you can change
 
+The connection must not have **Read-only**. The other rules are different for each engine. If you try to change a result that does not obey them, a line above the grid gives the cause.
+
+### 1.1 PostgreSQL and DuckDB
+
 You can change the rows of a result if all of these conditions are true:
 
-- The engine is PostgreSQL or DuckDB.
-- The connection does not have **Read-only**.
 - The statement reads one table: `SELECT <columns> FROM <table>`, with optional `WHERE`, `ORDER BY`, `LIMIT`, `OFFSET`, and `FETCH`. `TABLE <table>` is also correct. **Show rows** in the Schema view makes a statement of this type.
 - Each column of the statement is a column of the table or `*`. A column cannot have an alias, and it cannot be an expression, for example `price * 2` or `count(*)`.
 - The statement has no join, no second table, no `GROUP BY`, no `DISTINCT`, and no `UNION`.
 - The table has a primary key, and the result has each column of the primary key.
 - The table is not a temporary table.
-
-If you try to change a result that does not obey these rules, a line above the grid gives the cause.
 
 ```sql
 -- You can change the rows of these results.
@@ -33,6 +33,28 @@ SELECT id, customer, total FROM orders LIMIT 100;
 SELECT o.id, c.name FROM orders o JOIN customer c ON c.id = o.customer_id;
 SELECT status, count(*) FROM orders GROUP BY status;
 ```
+
+### 1.2 MongoDB
+
+You can change, delete, and add the documents of a result if these conditions are true:
+
+- The statement is `find()` on one collection, with optional `sort()`, `skip()`, and `limit()`. An `aggregate()` result cannot change.
+- The result has the field `_id`. A projection such as `{ _id: 0 }` makes the result read-only.
+
+The field `_id` and the column **(more fields)** cannot change. A new document gets a new `_id` from MongoDB.
+
+A changed field keeps its type. For example, `12` in a field of the type int stays an int, and `12` in a string field stays a string. Write a date as `2026-11-29T10:00:00Z` and an ObjectId as `ObjectId("…")`. A document or an array is JSON, as the grid shows it. A field that the document does not have gets the type that the MongoDB shell reads from the text. For example, `12` becomes a number and `Ann` becomes a string.
+
+```javascript
+// You can change the documents of these results.
+db.orders.find({ status: "open" }).sort({ total: -1 }).limit(100)
+
+// You cannot change the documents of these results.
+db.orders.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }])
+db.orders.find({}, { _id: 0, customer: 1 })
+```
+
+A replica set and a sharded cluster commit the changes in one transaction. A single server has no transactions: see part 5.
 
 ## 2. Change a cell
 
@@ -82,6 +104,8 @@ The confirmation rule of the environment applies to a commit:
 
 When Tabloxide asks, the dialog shows the statements of the commit.
 
+Some connections have no transaction for the changes, for example a single MongoDB server. Then the changes run one by one and stop at the first failure. The changes before the failure stay in the database, and the grid shows them as committed. The other changes stay in the grid. Tabloxide always asks before such a commit.
+
 After the commit, the grid shows each changed row as the database returned it. For example, the value `21.5` in a `numeric(10, 2)` column shows as `21.50`. A deleted row leaves the grid. A new row shows at the end of the grid with the values that the database stored, for example its new key.
 
 A new run cancels the changes that you did not commit.
@@ -103,4 +127,4 @@ Each statement of a commit must change exactly one row. If a statement fails, or
 - The check of a result finds the table as the database finds it. In DuckDB, the case of the letters of a name is not important.
 - In DuckDB, a column of the type BLOB, MAP, or UNION cannot change. The grid shows these values in a form that DuckDB does not read back.
 - While a commit runs, you cannot change cells or run statements in the tab.
-- MongoDB, InfluxDB, and Neo4j do not have changes in the grid.
+- InfluxDB and Neo4j do not have changes in the grid.

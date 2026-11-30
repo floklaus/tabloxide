@@ -97,6 +97,7 @@ The section `Unreleased` collects the changes after the last release. Before you
 - A commit writes all changes in one transaction. Each statement must change exactly one row, else the transaction rolls back and no change is committed. A red mark shows the row of the change that failed.
 - The confirmation rule of the environment applies to a commit. With "Before a destructive statement", Tabloxide asks before a commit that deletes rows.
 - Changes are possible for PostgreSQL and DuckDB, for a statement that reads one table with a primary key. A line above the grid gives the cause when a result cannot change.
+- MongoDB: the grid changes, deletes, and adds the documents of a `find()` result with `_id`. A changed field keeps its type. A replica set and a sharded cluster commit in one transaction. On a single server, the changes run one by one after a confirmation, and the changes before a failure stay.
 
 ### Connections menu
 

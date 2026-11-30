@@ -1,7 +1,9 @@
 //! One MongoDB session: it runs statements and reads the catalog.
 
 use crate::catalog;
+use crate::commit::Commit;
 use crate::connect::query_error;
+use crate::edit;
 use crate::plan::{Limits, Output, Plan, is_read, plan};
 use crate::rows::Shape;
 use async_trait::async_trait;
@@ -13,8 +15,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tabloxide_core::mongo::parse_statement;
 use tabloxide_core::{
-    CancelHandle, Column, Completion, Page, PlanText, QueryError, QueryErrorKind, RelationDetail,
-    RelationInfo, ResultStream, SchemaInfo, ServerInfo, Session,
+    CancelHandle, Column, Completion, EditCheck, EditOutcome, EditTarget, Page, PlanText,
+    QueryError, QueryErrorKind, RelationDetail, RelationInfo, ResultStream, RowChange, SchemaInfo,
+    ServerInfo, Session,
 };
 use tokio::sync::watch;
 
@@ -23,14 +26,14 @@ pub const FIRST_PAGE: usize = 500;
 
 /// Extra time after the query timeout before the session stops waiting. The server
 /// stops a read with `maxTimeMS` first, with a better message.
-const TIMEOUT_GRACE: Duration = Duration::from_secs(2);
+pub(crate) const TIMEOUT_GRACE: Duration = Duration::from_secs(2);
 
-fn cancelled() -> QueryError {
+pub(crate) fn cancelled() -> QueryError {
     QueryError::new(QueryErrorKind::Cancelled, "The statement was cancelled.")
 }
 
 /// Completes when a cancel comes. A cancel that came before `subscribe` does not count.
-async fn cancel_signal(mut signal: watch::Receiver<u64>) {
+pub(crate) async fn cancel_signal(mut signal: watch::Receiver<u64>) {
     if signal.changed().await.is_err() {
         std::future::pending::<()>().await;
     }
@@ -81,6 +84,21 @@ impl MongoSession {
                 .query_timeout
                 .map(|timeout| i64::try_from(timeout.as_millis()).unwrap_or(i64::MAX)),
         }
+    }
+
+    /// `true` if the server has transactions: a member of a replica set, or a
+    /// router of a sharded cluster.
+    async fn has_transactions(&self) -> bool {
+        let hello = self
+            .guard(
+                self.client
+                    .database("admin")
+                    .run_command(doc! { "hello": 1 }),
+            )
+            .await;
+        hello.is_ok_and(|answer| {
+            answer.contains_key("setName") || answer.get_str("msg") == Ok("isdbgrid")
+        })
     }
 
     /// Runs `operation` until it completes, a cancel comes, or the timeout ends.
@@ -293,6 +311,49 @@ impl Session for MongoSession {
 
     async fn sample_statement(&self, schema: &str, relation: &str, limit: u32) -> String {
         catalog::sample_statement(&self.database, schema, relation, limit)
+    }
+
+    async fn check_edit(&mut self, statement: &str, columns: &[String]) -> EditCheck {
+        if self.read_only {
+            return EditCheck::ReadOnly {
+                reason: "The connection is read-only.".to_owned(),
+            };
+        }
+        let has_transactions = self.has_transactions().await;
+        edit::check(statement, columns, &self.database, has_transactions)
+    }
+
+    async fn edit_statements(
+        &mut self,
+        target: &EditTarget,
+        changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        Ok(edit::statements(target, changes))
+    }
+
+    async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
+        if self.read_only {
+            return EditOutcome::Failed {
+                change: None,
+                error: edit::change_error("The connection is read-only."),
+                committed: Vec::new(),
+            };
+        }
+        let commit = Commit::new(
+            self.client.clone(),
+            self.cancel.subscribe(),
+            self.query_timeout,
+        );
+        let (target, changes) = (target.clone(), changes.to_vec());
+        // The commit runs as a task with owned values. Its driver calls borrow a
+        // session, which a future of this trait method cannot hold.
+        tokio::spawn(async move { commit.apply_all(&target, &changes).await })
+            .await
+            .unwrap_or_else(|_| EditOutcome::Failed {
+                change: None,
+                error: edit::change_error("The commit stopped without an answer."),
+                committed: Vec::new(),
+            })
     }
 
     async fn read_plan(&mut self, statement: &str, run: bool) -> Result<PlanText, QueryError> {

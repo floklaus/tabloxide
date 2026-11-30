@@ -392,3 +392,11 @@ The target tells the UI what the result allows:
 
 Minor version 4 adds the operations `CheckEdit`, `EditStatements`, and `ApplyEdits`, and the capability `row_edit`. A connector of an earlier minor version answers with the status UNIMPLEMENTED. Tabloxide then tells the user to update the connector.
 
+### 13.3 MongoDB
+
+- The result of `find()` with optional `sort()`, `skip()`, and `limit()` can change. The result needs `_id`. The fields `_id` and `(more fields)` cannot change.
+- The grid shows `_id` as text, and a number and a string can have the same text. The commit thus looks for the document with each possible value of the text (`$in`). It continues only with exactly one document, and then it uses the real `_id`.
+- A changed field keeps the BSON type of its current value. A field that the document does not have gets the type that the shell reads from the text.
+- The commit uses a transaction if the server is a member of a replica set or a router of a sharded cluster (`hello`). On a single server, the changes run one by one.
+- The commit runs as a task with owned values, because the driver calls borrow a client session.
+

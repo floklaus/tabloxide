@@ -6,8 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 use tabloxide_connector_host::{ConnectorProcess, EngineRegistry, MANIFEST_FILE, RemoteAdapter};
 use tabloxide_core::{
-    ConnectErrorKind, ConnectionProfile, DbAdapter, Engine, Outcome, QueryErrorKind, QueryLanguage,
-    QuerySession, RunLimits, RunTarget, Secret, TlsMode,
+    CellChange, ConnectErrorKind, ConnectionProfile, DbAdapter, EditCheck, EditOutcome, EditTarget,
+    Engine, Outcome, QueryErrorKind, QueryLanguage, QuerySession, RowChange, RunLimits, RunTarget,
+    Secret, TlsMode,
 };
 use testcontainers_modules::mongo::Mongo;
 use testcontainers_modules::testcontainers::runners::AsyncRunner;
@@ -321,4 +322,230 @@ async fn the_server_checks_the_user_and_the_password() {
         "the detail must not contain the password"
     );
     assert!(right.is_ok(), "{right:?}");
+}
+
+async fn start_replica_set() -> (ContainerAsync<Mongo>, ConnectionProfile) {
+    use testcontainers_modules::testcontainers::core::ExecCommand;
+    let container = Mongo::default()
+        .with_tag(MONGO_TAG)
+        .with_cmd(["--replSet", "rs0", "--bind_ip_all"])
+        .start()
+        .await
+        .expect("the MongoDB container must start");
+    let shell = |script: &str| {
+        ExecCommand::new(["mongosh", "--quiet", "--eval", script].map(str::to_owned))
+    };
+    container
+        .exec(shell(
+            "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })",
+        ))
+        .await
+        .expect("the replica set must start");
+    // The node needs a moment to become the primary.
+    let mut is_primary = false;
+    for _ in 0..60 {
+        let mut answer = container
+            .exec(shell("db.hello().isWritablePrimary"))
+            .await
+            .expect("the shell must run");
+        let output = answer.stdout_to_vec().await.unwrap_or_default();
+        if String::from_utf8_lossy(&output).trim() == "true" {
+            is_primary = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    assert!(is_primary, "the node must become the primary");
+    let mut profile = ConnectionProfile::template();
+    profile.engine = Engine::new("mongodb");
+    profile.host = container.get_host().await.unwrap().to_string();
+    profile.port = container.get_host_port_ipv4(27017).await.unwrap();
+    profile.database = "app".to_owned();
+    profile.tls_mode = TlsMode::Disable;
+    profile.connect_timeout_secs = 10;
+    // The member of the set has a host name for the inside of the container.
+    profile
+        .params
+        .insert("directConnection".to_owned(), "true".to_owned());
+    (container, profile)
+}
+
+const SEED: &str = "db.orders.insertMany([\
+    { _id: 1, customer: 'Ann', total: 10, paid: false }, \
+    { _id: 2, customer: 'Bob', total: 20.5, paid: true }, \
+    { _id: '3', customer: 'Cy', total: 30, paid: false }])";
+
+async fn edit_target(session: &QuerySession) -> EditTarget {
+    let statement = "db.orders.find().sort({ customer: 1 })";
+    let report = session.run(statement, RunTarget::All, LIMITS).await;
+    let (columns, _) = rows(&report.statements[0].outcome);
+    match session.check_edit(statement, &columns).await {
+        EditCheck::Editable { target } => target,
+        EditCheck::ReadOnly { reason } => panic!("{reason}"),
+    }
+}
+
+fn cell(column: u32, value: &str) -> CellChange {
+    CellChange {
+        column,
+        value: Some(value.to_owned()),
+    }
+}
+
+async fn types_of(session: &QuerySession, id: &str) -> String {
+    let statement = format!(
+        "db.orders.aggregate([{{ $match: {{ _id: {id} }} }}, {{ $project: {{ _id: 0, t: {{ $type: '$total' }}, p: {{ $type: '$paid' }} }} }}])"
+    );
+    let report = session.run(&statement, RunTarget::All, LIMITS).await;
+    let (_, values) = rows(&report.statements[0].outcome);
+    values[0]
+        .iter()
+        .map(|value| value.clone().unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn documents_change_in_the_grid_on_a_single_server() {
+    let (_container, profile) = start_server(&[]).await;
+    let adapter = start_connector().await;
+    let session = open(&adapter, &profile, None).await;
+    session.run(SEED, RunTarget::All, LIMITS).await;
+    let target = edit_target(&session).await;
+    // Columns: _id, customer, total, paid. `_id` cannot change.
+    assert!(!target.is_atomic);
+    assert_eq!(target.read_only, [0]);
+
+    // A changed field keeps its type: the int total stays an int, the bool stays a bool.
+    let changes = [
+        RowChange::Update {
+            key: vec!["1".to_owned()],
+            cells: vec![cell(2, "12"), cell(3, "true")],
+        },
+        RowChange::Delete {
+            key: vec!["3".to_owned()],
+        },
+        RowChange::Insert {
+            cells: vec![cell(1, "Dee"), cell(2, "7.5")],
+        },
+    ];
+    let outcome = session.apply_edits(&target, &changes).await;
+    let EditOutcome::Committed { rows: changed } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(
+        changed[0].as_ref().unwrap()[1..],
+        [
+            Some("Ann".to_owned()),
+            Some("12".to_owned()),
+            Some("true".to_owned())
+        ]
+    );
+    assert_eq!(changed[1], None);
+    assert!(
+        changed[2].as_ref().unwrap()[0]
+            .as_deref()
+            .unwrap()
+            .starts_with("ObjectId(\"")
+    );
+    assert_eq!(types_of(&session, "1").await, "int,bool");
+    let report = session
+        .run(
+            "db.orders.countDocuments({ _id: '3' })",
+            RunTarget::All,
+            LIMITS,
+        )
+        .await;
+    assert_eq!(
+        rows(&report.statements[0].outcome).1,
+        [vec![Some("0".to_owned())]]
+    );
+
+    // Without a transaction, the change before a failure stays.
+    let failing = [
+        RowChange::Update {
+            key: vec!["2".to_owned()],
+            cells: vec![cell(1, "Robert")],
+        },
+        RowChange::Update {
+            key: vec!["99".to_owned()],
+            cells: vec![cell(1, "Ghost")],
+        },
+    ];
+    let outcome = session.apply_edits(&target, &failing).await;
+    let EditOutcome::Failed {
+        change, committed, ..
+    } = outcome
+    else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(change, Some(1));
+    assert_eq!(committed.len(), 1);
+    let report = session
+        .run(
+            "db.orders.find({ _id: 2 }, { customer: 1 })",
+            RunTarget::All,
+            LIMITS,
+        )
+        .await;
+    assert_eq!(
+        rows(&report.statements[0].outcome).1[0][1],
+        Some("Robert".to_owned())
+    );
+
+    // A value that does not fit the type of its field fails.
+    let wrong = [RowChange::Update {
+        key: vec!["1".to_owned()],
+        cells: vec![cell(2, "many")],
+    }];
+    let outcome = session.apply_edits(&target, &wrong).await;
+    assert!(
+        matches!(
+            outcome,
+            EditOutcome::Failed {
+                change: Some(0),
+                ..
+            }
+        ),
+        "{outcome:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn a_replica_set_commits_the_changes_in_one_transaction() {
+    let (_container, profile) = start_replica_set().await;
+    let adapter = start_connector().await;
+    let session = open(&adapter, &profile, None).await;
+    session.run(SEED, RunTarget::All, LIMITS).await;
+    let target = edit_target(&session).await;
+    assert!(target.is_atomic);
+
+    let failing = [
+        RowChange::Delete {
+            key: vec!["1".to_owned()],
+        },
+        RowChange::Update {
+            key: vec!["99".to_owned()],
+            cells: vec![cell(1, "Ghost")],
+        },
+    ];
+    let outcome = session.apply_edits(&target, &failing).await;
+
+    let EditOutcome::Failed {
+        change, committed, ..
+    } = outcome
+    else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(change, Some(1));
+    assert!(committed.is_empty());
+    let report = session
+        .run("db.orders.countDocuments({})", RunTarget::All, LIMITS)
+        .await;
+    assert_eq!(
+        rows(&report.statements[0].outcome).1,
+        [vec![Some("3".to_owned())]]
+    );
 }
