@@ -1,17 +1,22 @@
 import type { EditTarget, RowChange_Deserialize } from '../../bindings'
 import type { Row } from '../gridModel'
 
+/** The cells of one row by column. */
+type RowCells = Readonly<Record<number, string | null>>
+
 /**
  * The changes of a result that are not committed. `cells` has the new value of each
  * changed cell by row and by column. `deleted` has the rows to delete. A row number
- * is the position of the row in the result.
+ * is the position of the row in the result. `inserted` has the new rows, with the
+ * cells that the user set. The grid shows them after the rows of the result.
  */
 export type PendingEdits = {
-  cells: Readonly<Record<number, Readonly<Record<number, string | null>>>>
+  cells: Readonly<Record<number, RowCells>>
   deleted: readonly number[]
+  inserted: readonly RowCells[]
 }
 
-export const NO_EDITS: PendingEdits = { cells: {}, deleted: [] }
+export const NO_EDITS: PendingEdits = { cells: {}, deleted: [], inserted: [] }
 
 /** The value that the grid shows: the new value if the cell changed, else the value of the row. */
 export function cellValue(
@@ -78,21 +83,93 @@ export function setDeleted(
   return { ...edits, deleted: [...new Set(deleted)].sort((a, b) => a - b) }
 }
 
-export type EditCounts = { changedRows: number; deletedRows: number }
+/** Adds a new row without cells. Each column has its default value. */
+export function addRow(edits: PendingEdits): PendingEdits {
+  return { ...edits, inserted: [...edits.inserted, {}] }
+}
+
+/**
+ * The value of a cell of the new row `index`: the value that the user set, or
+ * `undefined` for the default value of the column.
+ */
+export function newCellValue(
+  edits: PendingEdits,
+  index: number,
+  column: number,
+): string | null | undefined {
+  const cells = edits.inserted[index]
+  return cells && column in cells ? cells[column] : undefined
+}
+
+export function setNewCell(
+  edits: PendingEdits,
+  index: number,
+  column: number,
+  value: string | null,
+): PendingEdits {
+  if (!edits.inserted[index]) return edits
+  const inserted = edits.inserted.map((cells, i) =>
+    i === index ? { ...cells, [column]: value } : cells,
+  )
+  return { ...edits, inserted }
+}
+
+/** Gives a cell of a new row the default value of its column again. */
+export function undoNewCell(
+  edits: PendingEdits,
+  index: number,
+  column: number,
+): PendingEdits {
+  const cells = edits.inserted[index]
+  if (!cells || !(column in cells)) return edits
+  const { [column]: _removed, ...rest } = cells
+  const inserted = edits.inserted.map((item, i) => (i === index ? rest : item))
+  return { ...edits, inserted }
+}
+
+/** Removes new rows. A new row has nothing to delete in the database. */
+export function removeNewRows(
+  edits: PendingEdits,
+  indexes: readonly number[],
+): PendingEdits {
+  const inserted = edits.inserted.filter((_, i) => !indexes.includes(i))
+  return { ...edits, inserted }
+}
+
+export type EditCounts = {
+  changedRows: number
+  deletedRows: number
+  newRows: number
+}
 
 export function editCounts(edits: PendingEdits): EditCounts {
   const changedRows = Object.keys(edits.cells)
     .map(Number)
     .filter((row) => !edits.deleted.includes(row)).length
-  return { changedRows, deletedRows: edits.deleted.length }
+  return {
+    changedRows,
+    deletedRows: edits.deleted.length,
+    newRows: edits.inserted.length,
+  }
 }
 
 export function hasEdits(edits: PendingEdits): boolean {
-  const { changedRows, deletedRows } = editCounts(edits)
-  return changedRows + deletedRows > 0
+  const { changedRows, deletedRows, newRows } = editCounts(edits)
+  return changedRows + deletedRows + newRows > 0
 }
 
-/** The changes for the backend, and the row of each change. Updates come before deletes. */
+function cellList(cells: RowCells) {
+  return Object.entries(cells).map(([column, value]) => ({
+    column: Number(column),
+    value,
+  }))
+}
+
+/**
+ * The changes for the backend, and the row of each change. Updates come first,
+ * then deletes, then new rows. A deleted row can thus give its key to a new row.
+ * The row of a new row is its position after the rows of the result.
+ */
 export function toChanges(
   edits: PendingEdits,
   rows: readonly Row[],
@@ -117,22 +194,25 @@ export function toChanges(
     ...updated.map((row) => ({
       type: 'update' as const,
       key: keyOf(row),
-      cells: Object.entries(edits.cells[row]).map(([column, value]) => ({
-        column: Number(column),
-        value,
-      })),
+      cells: cellList(edits.cells[row]),
     })),
     ...edits.deleted.map((row) => ({
       type: 'delete' as const,
       key: keyOf(row),
     })),
+    ...edits.inserted.map((cells) => ({
+      type: 'insert' as const,
+      cells: cellList(cells),
+    })),
   ]
-  return { changes, rowOfChange: [...updated, ...edits.deleted] }
+  const newRows = edits.inserted.map((_, index) => rows.length + index)
+  return { changes, rowOfChange: [...updated, ...edits.deleted, ...newRows] }
 }
 
 /**
  * The rows after a commit. An updated row gets the row that the database returned,
- * and a deleted row leaves the result.
+ * a deleted row leaves the result, and a new row comes at the end, as the database
+ * stored it.
  */
 export function committedRows(
   rows: readonly Row[],
@@ -140,12 +220,16 @@ export function committedRows(
   returned: readonly (Row | null)[],
 ): Row[] {
   const replaced = new Map<number, Row | null>()
-  rowOfChange.forEach((row, index) =>
-    replaced.set(row, returned[index] ?? null),
-  )
-  return rows.flatMap((row, index) => {
+  const added: Row[] = []
+  rowOfChange.forEach((row, index) => {
+    const next = returned[index] ?? null
+    if (row < rows.length) replaced.set(row, next)
+    else if (next) added.push(next)
+  })
+  const kept = rows.flatMap((row, index) => {
     if (!replaced.has(index)) return [row]
     const next = replaced.get(index)
     return next ? [next] : []
   })
+  return [...kept, ...added]
 }

@@ -187,6 +187,31 @@ async fn row_changes_on_postgresql() {
     let (_, count) = rows(&session, "SELECT count(*) FROM line").await;
     assert_eq!(count, [vec![text("2")]]);
 
+    // A new row gets the defaults of the other columns, and the serial key.
+    let new_rows = [
+        RowChange::Insert {
+            cells: vec![
+                CellChange {
+                    column: 1,
+                    value: text("shelf"),
+                },
+                CellChange {
+                    column: 7,
+                    value: text("{\"x\":1}"),
+                },
+            ],
+        },
+        RowChange::Insert { cells: vec![] },
+    ];
+    let EditOutcome::Committed { rows: added } = session.apply_edits(&item, &new_rows).await else {
+        panic!("the new rows must commit");
+    };
+    let first = added[0].clone().unwrap();
+    assert_eq!(first[0], text("4"));
+    assert_eq!(first[1], text("shelf"));
+    assert_eq!(first[7], text("{\"x\": 1}"));
+    assert_eq!(added[1].clone().unwrap()[0], text("5"));
+
     // A read-only connection refuses the change.
     let read_only = open(&ConnectionProfile {
         read_only: true,

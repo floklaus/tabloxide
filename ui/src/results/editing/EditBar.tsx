@@ -10,16 +10,22 @@ import {
   editSessionOf,
   editStatements,
 } from './editActions'
-import { editCounts } from './editModel'
+import { editCounts, hasEdits } from './editModel'
 
-function countWords(changedRows: number, deletedRows: number): string {
+function countPart(count: number, adjective: string): string | null {
+  if (count === 0) return null
+  return count === 1 ? `1 ${adjective} row` : `${count} ${adjective} rows`
+}
+
+/** For example "1 changed row, 2 deleted rows, and 1 new row". */
+function countWords(counts: ReturnType<typeof editCounts>): string {
   const parts = [
-    changedRows > 0 &&
-      (changedRows === 1 ? '1 changed row' : `${changedRows} changed rows`),
-    deletedRows > 0 &&
-      (deletedRows === 1 ? '1 deleted row' : `${deletedRows} deleted rows`),
-  ].filter(Boolean)
-  return parts.join(' and ')
+    countPart(counts.changedRows, 'changed'),
+    countPart(counts.deletedRows, 'deleted'),
+    countPart(counts.newRows, 'new'),
+  ].filter((part): part is string => part !== null)
+  if (parts.length <= 2) return parts.join(' and ')
+  return `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`
 }
 
 /** The connection of the active tab, for the confirmation rule of its environment. */
@@ -87,8 +93,9 @@ export function EditBar({ index }: { index: number }) {
   )
   const [review, setReview] = useState<Review | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
-  const { changedRows, deletedRows } = editCounts(session.pending)
-  const hasChanges = changedRows + deletedRows > 0
+  const counts = editCounts(session.pending)
+  const { deletedRows } = counts
+  const hasChanges = hasEdits(session.pending)
   const store = activeQueryStore()
 
   const openReview = async (isConfirm: boolean) => {
@@ -139,9 +146,7 @@ export function EditBar({ index }: { index: number }) {
       )}
       {hasChanges && (
         <div className="edit-bar__changes">
-          <span role="status">
-            {countWords(changedRows, deletedRows)}. Not committed.
-          </span>
+          <span role="status">{countWords(counts)}. Not committed.</span>
           <span className="title-bar__spacer" />
           <button
             type="button"

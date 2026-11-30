@@ -2,6 +2,11 @@ import { describe, expect, test } from 'vitest'
 import type { EditTarget } from '../../bindings'
 import {
   NO_EDITS,
+  addRow,
+  newCellValue,
+  removeNewRows,
+  setNewCell,
+  undoNewCell,
   cellValue,
   committedRows,
   editCounts,
@@ -72,7 +77,11 @@ describe('the pending edits of a result', () => {
       true,
     )
 
-    expect(editCounts(edits)).toEqual({ changedRows: 0, deletedRows: 2 })
+    expect(editCounts(edits)).toEqual({
+      changedRows: 0,
+      deletedRows: 2,
+      newRows: 0,
+    })
     expect(setDeleted(edits, [0], false).deleted).toEqual([2])
   })
 
@@ -104,5 +113,53 @@ describe('the pending edits of a result', () => {
     const edits = setCell(NO_EDITS, 7, 1, 'x', null)
 
     expect(() => toChanges(edits, ROWS, TARGET)).toThrow(/not in the result/)
+  })
+
+  test('a new row has only the cells that the user set, after the deletes', () => {
+    let edits = addRow(addRow(NO_EDITS))
+    edits = setNewCell(edits, 0, 1, 'Dee')
+    edits = setNewCell(edits, 0, 2, null)
+    edits = setDeleted(edits, [1], true)
+
+    const { changes, rowOfChange } = toChanges(edits, ROWS, TARGET)
+
+    expect(changes).toEqual([
+      { type: 'delete', key: ['2'] },
+      {
+        type: 'insert',
+        cells: [
+          { column: 1, value: 'Dee' },
+          { column: 2, value: null },
+        ],
+      },
+      { type: 'insert', cells: [] },
+    ])
+    expect(rowOfChange).toEqual([1, 3, 4])
+    expect(editCounts(edits)).toEqual({
+      changedRows: 0,
+      deletedRows: 1,
+      newRows: 2,
+    })
+  })
+
+  test('a cell of a new row has the default until the user sets it', () => {
+    let edits = setNewCell(addRow(NO_EDITS), 0, 1, 'Dee')
+
+    expect(newCellValue(edits, 0, 1)).toBe('Dee')
+    expect(newCellValue(edits, 0, 2)).toBeUndefined()
+    edits = undoNewCell(edits, 0, 1)
+    expect(newCellValue(edits, 0, 1)).toBeUndefined()
+    expect(hasEdits(edits)).toBe(true)
+    expect(hasEdits(removeNewRows(edits, [0]))).toBe(false)
+  })
+
+  test('after a commit, new rows come at the end as the database stored them', () => {
+    const rows = committedRows(ROWS, [1, 3], [null, ['4', 'Dee', null]])
+
+    expect(rows).toEqual([
+      ['1', 'Ann', null],
+      ['3', 'Cy', 'y'],
+      ['4', 'Dee', null],
+    ])
   })
 })

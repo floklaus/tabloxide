@@ -41,22 +41,42 @@ export function editStatements(
 ): string[] {
   const table = `"${target.schema}"."${target.table}"`
   const where = (key: string[]) => `"${target.columns[0]}" = ${quote(key[0])}`
-  return changes.map((change) =>
-    change.type === 'delete'
-      ? `DELETE FROM ${table} WHERE ${where(change.key)}`
-      : `UPDATE ${table} SET ${change.cells
-          .map(
-            (cell) => `"${target.columns[cell.column]}" = ${quote(cell.value)}`,
-          )
-          .join(', ')} WHERE ${where(change.key)} RETURNING *`,
-  )
+  const name = (column: number) => `"${target.columns[column]}"`
+  return changes.map((change) => {
+    if (change.type === 'delete') {
+      return `DELETE FROM ${table} WHERE ${where(change.key)}`
+    }
+    if (change.type === 'insert') {
+      if (change.cells.length === 0) {
+        return `INSERT INTO ${table} DEFAULT VALUES RETURNING *`
+      }
+      const names = change.cells.map((cell) => name(cell.column)).join(', ')
+      const values = change.cells.map((cell) => quote(cell.value)).join(', ')
+      return `INSERT INTO ${table} (${names}) VALUES (${values}) RETURNING *`
+    }
+    return `UPDATE ${table} SET ${change.cells
+      .map((cell) => `${name(cell.column)} = ${quote(cell.value)}`)
+      .join(', ')} WHERE ${where(change.key)} RETURNING *`
+  })
 }
 
 export function editApply(
   changes: RowChange_Deserialize[],
 ): EditOutcome_Serialize {
+  let nextId = 100600
   const rows = changes.map((change) => {
     if (change.type === 'delete') return null
+    if (change.type === 'insert') {
+      // The fake database gives a new key and the defaults of the other columns.
+      const row: (string | null)[] = [
+        String(nextId++),
+        null,
+        '2026-11-29 10:00:00+01',
+        '0.00',
+      ]
+      for (const cell of change.cells) row[cell.column] = cell.value ?? null
+      return row
+    }
     const row = OPEN_ORDERS.find((item) => item[0] === change.key[0])
     if (!row) return null
     const next = [...row]

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { commands, type EditTarget } from '../../bindings'
 import { createQueryStore, type StatementReport } from '../../query/queryStore'
 import {
+  addNewRow,
   checkEdit,
   commitEdits,
   editCell,
@@ -209,5 +210,26 @@ describe('the changes of a result', () => {
     answer({ status: 'ok', data: { type: 'committed', rows: [['1', 'Anne']] } })
     await commit
     expect(editSessionOf(store.getState(), 1).isCommitting).toBe(false)
+  })
+
+  test('a commit sends a new row and adds the stored row at the end', async () => {
+    await checkEdit(store, 1)
+    const row = addNewRow(store, 1)
+    expect(row).toBe(3)
+    editCell(store, 1, 3, 1, 'Dee')
+    resultEditApply.mockResolvedValue({
+      status: 'ok',
+      data: { type: 'committed', rows: [['4', 'Dee']] },
+    })
+
+    await commitEdits(store, 1)
+
+    expect(resultEditApply).toHaveBeenCalledWith(4, TARGET, [
+      { type: 'insert', cells: [{ column: 1, value: 'Dee' }] },
+    ])
+    expect(rows().at(-1)).toEqual(['4', 'Dee'])
+    const outcome = store.getState().statements[1].outcome
+    expect(outcome.type === 'rows' && outcome.total_rows).toBe(4)
+    expect(editSessionOf(store.getState(), 1).pending.inserted).toEqual([])
   })
 })

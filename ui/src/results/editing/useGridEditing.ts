@@ -3,6 +3,7 @@ import { findEngine } from '../../engines/engineStore'
 import { activeQueryStore, useQuery } from '../../query/queryStore'
 import { useWorkspaceStore } from '../../workspace/workspaceStore'
 import {
+  addNewRow,
   beginEdit,
   checkEdit,
   editCell,
@@ -35,6 +36,10 @@ export function useGridEditing(index: number): GridEditing | undefined {
   const canEdit = useCanEditRows()
   const session = useQuery((state) => editSessionOf(state, index))
   const isOpen = useQuery((state) => state.open?.index === index)
+  const resultRows = useQuery((state) => {
+    const outcome = state.statements[index]?.outcome
+    return outcome?.type === 'rows' ? outcome.rows.length : 0
+  })
   const hasCheck = session.check !== null
 
   useEffect(() => {
@@ -50,6 +55,7 @@ export function useGridEditing(index: number): GridEditing | undefined {
       check === null || check === 'checking' ? null : check.type === 'editable'
     return {
       edits: session.pending,
+      resultRows,
       errorRow: session.errorRow,
       isEditable,
       isColumnReadOnly: (column) =>
@@ -61,8 +67,10 @@ export function useGridEditing(index: number): GridEditing | undefined {
       setCell: (row, column, value) =>
         editCell(store, index, row, column, value),
       undoCell: (row, column) => undoCellEdit(store, index, row, column),
+      addRow: async () =>
+        (await beginEdit(store, index)) ? addNewRow(store, index) : null,
       setDeleted: (rows, isDeleted) =>
         markDeleted(store, index, rows, isDeleted),
     }
-  }, [canEdit, session, index])
+  }, [canEdit, session, index, resultRows])
 }

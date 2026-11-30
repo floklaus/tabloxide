@@ -3954,3 +3954,13 @@ body {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* A new row that is not committed. */
+.grid__row--new .grid__cell {
+  background: color-mix(in srgb, var(--color-ok) 10%, var(--color-bg));
+}
+
+.grid__row--new .grid__cell--number {
+  color: var(--color-ok);
+  font-weight: 600;
+}

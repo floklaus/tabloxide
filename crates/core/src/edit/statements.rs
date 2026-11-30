@@ -155,6 +155,31 @@ fn key_condition(target: &EditTarget, key: &[String]) -> Result<String, QueryErr
     Ok(parts.join(" AND "))
 }
 
+/// The quoted column name and the literal of each cell.
+fn cell_parts(
+    target: &EditTarget,
+    cells: &[super::CellChange],
+) -> Result<Vec<(String, String)>, QueryError> {
+    let mut parts: Vec<(String, String)> = Vec::with_capacity(cells.len());
+    for cell in cells {
+        if target.read_only.contains(&cell.column) {
+            return Err(invalid("A change names a column that cannot change."));
+        }
+        let name = quote_name(column_name(target, cell.column)?);
+        if parts.iter().any(|(known, _)| *known == name) {
+            return Err(invalid("A change names a column two times."));
+        }
+        parts.push((name, target.dialect.literal(cell.value.as_deref())));
+    }
+    Ok(parts)
+}
+
+/// The result columns, for `RETURNING`. The grid gets the row as the database stored it.
+fn returning(target: &EditTarget) -> String {
+    let names: Vec<String> = target.columns.iter().map(|name| quote_name(name)).collect();
+    names.join(", ")
+}
+
 fn update_statement(
     target: &EditTarget,
     table: &str,
@@ -164,25 +189,37 @@ fn update_statement(
     if cells.is_empty() {
         return Err(invalid("An update has no cell."));
     }
-    let set = cells
-        .iter()
-        .map(|cell| {
-            if target.read_only.contains(&cell.column) {
-                return Err(invalid("A change names a column that cannot change."));
-            }
-            Ok(format!(
-                "{} = {}",
-                quote_name(column_name(target, cell.column)?),
-                target.dialect.literal(cell.value.as_deref())
-            ))
-        })
-        .collect::<Result<Vec<_>, QueryError>>()?;
-    let returning: Vec<String> = target.columns.iter().map(|name| quote_name(name)).collect();
+    let set: Vec<String> = cell_parts(target, cells)?
+        .into_iter()
+        .map(|(name, value)| format!("{name} = {value}"))
+        .collect();
     Ok(format!(
         "UPDATE {table} SET {} WHERE {} RETURNING {}",
         set.join(", "),
         key_condition(target, key)?,
-        returning.join(", ")
+        returning(target)
+    ))
+}
+
+/// A new row. Without cells, each column gets its default value.
+fn insert_statement(
+    target: &EditTarget,
+    table: &str,
+    cells: &[super::CellChange],
+) -> Result<String, QueryError> {
+    let parts = cell_parts(target, cells)?;
+    if parts.is_empty() {
+        return Ok(format!(
+            "INSERT INTO {table} DEFAULT VALUES RETURNING {}",
+            returning(target)
+        ));
+    }
+    let (names, values): (Vec<String>, Vec<String>) = parts.into_iter().unzip();
+    Ok(format!(
+        "INSERT INTO {table} ({}) VALUES ({}) RETURNING {}",
+        names.join(", "),
+        values.join(", "),
+        returning(target)
     ))
 }
 
@@ -209,6 +246,7 @@ pub fn edit_statements(
                 "DELETE FROM {table} WHERE {}",
                 key_condition(target, key)?
             )),
+            RowChange::Insert { cells } => insert_statement(target, &table, cells),
         })
         .collect()
 }
@@ -404,6 +442,63 @@ mod tests {
 
         assert_eq!(literal, "E'x\\\\''; DELETE FROM t; --'");
         assert_eq!(EditDialect::Duckdb.literal(Some("C:\\new")), "'C:\\new'");
+    }
+
+    #[test]
+    fn a_new_row_names_only_its_cells_and_returns_the_row() {
+        let with_cells = RowChange::Insert {
+            cells: vec![
+                CellChange {
+                    column: 1,
+                    value: Some("Ann".to_owned()),
+                },
+                CellChange {
+                    column: 2,
+                    value: None,
+                },
+            ],
+        };
+        let defaults = RowChange::Insert { cells: vec![] };
+
+        let statements =
+            edit_statements(&target(EditDialect::Postgres), &[with_cells, defaults]).unwrap();
+
+        assert_eq!(
+            statements,
+            [
+                "INSERT INTO \"public\".\"users\" (\"name\", \"note\") VALUES (E'Ann', NULL) RETURNING \"id\", \"name\", \"note\"",
+                "INSERT INTO \"public\".\"users\" DEFAULT VALUES RETURNING \"id\", \"name\", \"note\"",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_new_row_cannot_set_a_column_two_times_or_a_read_only_column() {
+        let doubled = RowChange::Insert {
+            cells: vec![
+                CellChange {
+                    column: 1,
+                    value: None,
+                },
+                CellChange {
+                    column: 1,
+                    value: None,
+                },
+            ],
+        };
+        let lossy = EditTarget {
+            read_only: vec![2],
+            ..target(EditDialect::Duckdb)
+        };
+        let blob = RowChange::Insert {
+            cells: vec![CellChange {
+                column: 2,
+                value: None,
+            }],
+        };
+
+        assert!(edit_statements(&target(EditDialect::Postgres), &[doubled]).is_err());
+        assert!(edit_statements(&lossy, &[blob]).is_err());
     }
 
     #[test]

@@ -80,7 +80,8 @@ pub struct CellChange {
 }
 
 /// A change of one row. `key` has the values of the key columns before the change,
-/// in the sequence of [`EditTarget::key`].
+/// in the sequence of [`EditTarget::key`]. A new row has only the cells that the
+/// user set. The other columns get their default values.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "kebab-case")]
@@ -92,6 +93,9 @@ pub enum RowChange {
     Delete {
         key: Vec<String>,
     },
+    Insert {
+        cells: Vec<CellChange>,
+    },
 }
 
 /// The result of a commit.
@@ -100,7 +104,8 @@ pub enum RowChange {
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum EditOutcome {
     /// The transaction is committed. `rows` has the row after the change for each
-    /// update, in the sequence of the result columns, and `null` for each delete.
+    /// update and each insert, in the sequence of the result columns, and `null`
+    /// for each delete.
     Committed { rows: Vec<Option<Row>> },
     /// No change is committed. `change` is the position of the change that failed,
     /// or `null` if the transaction failed.

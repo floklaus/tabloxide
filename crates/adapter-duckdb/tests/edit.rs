@@ -322,3 +322,71 @@ async fn names_match_without_regard_to_case() {
     // A BLOB shows as hexadecimal text. That text does not give the same value back.
     assert_eq!(target.read_only, [1]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_row_gets_its_defaults_and_comes_back_as_stored() {
+    let session = session().await;
+    run_ok(
+        &session,
+        "CREATE SEQUENCE note_id START 10; \
+         CREATE TABLE note (id INTEGER PRIMARY KEY DEFAULT nextval('note_id'), body VARCHAR DEFAULT 'empty', done BOOLEAN DEFAULT false)",
+    )
+    .await;
+    let target = target(&session, "SELECT * FROM note").await;
+    let changes = [
+        RowChange::Insert {
+            cells: vec![CellChange {
+                column: 1,
+                value: text("it's new"),
+            }],
+        },
+        RowChange::Insert { cells: vec![] },
+    ];
+
+    let outcome = session.apply_edits(&target, &changes).await;
+
+    let EditOutcome::Committed { rows: new_rows } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(
+        new_rows[0],
+        Some(vec![text("10"), text("it's new"), text("false")])
+    );
+    assert_eq!(
+        new_rows[1],
+        Some(vec![text("11"), text("empty"), text("false")])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_new_row_rolls_back_the_other_changes() {
+    let session = session().await;
+    let target = target(&session, "SELECT * FROM item").await;
+    // The key of `item` has no default. A new row without it fails.
+    let changes = [
+        RowChange::Delete {
+            key: vec!["1".to_owned()],
+        },
+        RowChange::Insert {
+            cells: vec![CellChange {
+                column: 1,
+                value: text("chair"),
+            }],
+        },
+    ];
+
+    let outcome = session.apply_edits(&target, &changes).await;
+
+    assert!(
+        matches!(
+            outcome,
+            EditOutcome::Failed {
+                change: Some(1),
+                ..
+            }
+        ),
+        "{outcome:?}"
+    );
+    let (_, count) = rows(&session, "SELECT count(*) FROM item").await;
+    assert_eq!(count, [vec![text("3")]]);
+}

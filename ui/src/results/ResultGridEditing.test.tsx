@@ -2,7 +2,16 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
-import { NO_EDITS, setCell, setDeleted, undoCell } from './editing/editModel'
+import {
+  NO_EDITS,
+  addRow,
+  removeNewRows,
+  setCell,
+  setDeleted,
+  setNewCell,
+  undoCell,
+  undoNewCell,
+} from './editing/editModel'
 import type { GridEditing } from './editing/gridEditing'
 import type { Column, Row } from './gridModel'
 import { ResultGrid } from './ResultGrid'
@@ -45,8 +54,10 @@ function EditableGrid(props: {
   readOnly?: number[]
 }) {
   const [edits, setEdits] = useState(NO_EDITS)
+  const count = rows.length
   const editing: GridEditing = {
     edits,
+    resultRows: count,
     errorRow: null,
     isEditable: props.canEdit,
     isColumnReadOnly: (column) => props.readOnly?.includes(column) ?? false,
@@ -54,14 +65,34 @@ function EditableGrid(props: {
     setCell: (row, column, value) => {
       props.spy.setCell?.(row, column, value)
       setEdits((current) =>
-        setCell(current, row, column, value, rows[row][column]),
+        row >= count
+          ? setNewCell(current, row - count, column, value)
+          : setCell(current, row, column, value, rows[row][column]),
       )
     },
     undoCell: (row, column) =>
-      setEdits((current) => undoCell(current, row, column)),
+      setEdits((current) =>
+        row >= count
+          ? undoNewCell(current, row - count, column)
+          : undoCell(current, row, column),
+      ),
     setDeleted: (list, isDeleted) => {
       props.spy.setDeleted?.(list, isDeleted)
-      setEdits((current) => setDeleted(current, list, isDeleted))
+      setEdits((current) =>
+        removeNewRows(
+          setDeleted(
+            current,
+            list.filter((row) => row < count),
+            isDeleted,
+          ),
+          list.filter((row) => row >= count).map((row) => row - count),
+        ),
+      )
+    },
+    addRow: async () => {
+      if (!props.canEdit) return null
+      setEdits((current) => addRow(current))
+      return count + edits.inserted.length
     },
   }
   return (
@@ -191,6 +222,41 @@ describe('cells that must not change', () => {
     await user.dblClick(cell(0, 1))
 
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+  })
+})
+
+describe('new rows', () => {
+  test('Add a row adds a new row at the end with the default in each cell', async () => {
+    const { user } = renderGrid()
+
+    await user.click(screen.getByRole('button', { name: 'Add a row' }))
+
+    const last = screen.getAllByRole('row').at(-1)!
+    expect(within(last).getByRole('rowheader')).toHaveTextContent('New')
+    expect(last).toHaveClass('grid__row--new')
+    expect(within(last).getAllByRole('gridcell')[1]).toHaveTextContent(
+      'DEFAULT',
+    )
+  })
+
+  test('the cells of a new row take values, and Delete removes the row', async () => {
+    const { user, spy } = renderGrid()
+    await user.click(cell(0, 0))
+    await user.keyboard('{Insert}')
+
+    await user.dblClick(cell(3, 1))
+    await user.type(await screen.findByRole('textbox'), 'Dee{Enter}')
+    expect(spy.setCell).toHaveBeenCalledWith(3, 1, 'Dee')
+    expect(cell(3, 1)).toHaveTextContent('Dee')
+    expect(cell(3, 0)).toHaveTextContent('DEFAULT')
+
+    await user.click(cell(3, 0))
+    expect(
+      screen.getByRole('button', { name: 'Remove the new row' }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Delete}')
+    expect(spy.setDeleted).toHaveBeenLastCalledWith([3], true)
+    expect(screen.getAllByRole('row')).toHaveLength(4)
   })
 })
 

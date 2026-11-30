@@ -1,13 +1,14 @@
 # Edit rows in the grid
 
-This document tells you how to change cells and delete rows in the result grid. It has these parts:
+This document tells you how to change cells, delete rows, and add rows in the result grid. It has these parts:
 
 1. Which results you can change
 2. Change a cell
 3. Delete rows
-4. Commit or discard the changes
-5. When a commit fails
-6. Limits
+4. Add rows
+5. Commit or discard the changes
+6. When a commit fails
+7. Limits
 
 ## 1. Which results you can change
 
@@ -52,9 +53,18 @@ Type the value as the grid shows it. The database converts the text to the type 
 
 Without a row selection, **Delete** marks the row of the selected cell. The grid shows a deleted row with a line through its values. Push **Delete** again, or select **Restore the rows**, to clear the mark.
 
-## 4. Commit or discard the changes
+## 4. Add rows
 
-The changes stay in the grid until you commit them. A bar above the grid shows the number of changed rows and deleted rows.
+1. Select **Add a row** above the grid, or push **Insert**. A new row shows at the end of the grid. Its row number is **New**.
+2. Change the cells of the new row as in part 2.
+
+A cell that you do not change shows **DEFAULT**. The database gives it the default value of its column, for example the next number of a serial key. A column without a default value gets NULL. To give a changed cell its default value again, select **Use the default value** in the menu of the cell.
+
+To cancel a new row, select it and push **Delete**. A new row does not change the database until you commit it.
+
+## 5. Commit or discard the changes
+
+The changes stay in the grid until you commit them. A bar above the grid shows the number of changed rows, deleted rows, and new rows.
 
 | Action | Function |
 | --- | --- |
@@ -72,11 +82,11 @@ The confirmation rule of the environment applies to a commit:
 
 When Tabloxide asks, the dialog shows the statements of the commit.
 
-After the commit, the grid shows each changed row as the database returned it. For example, the value `21.5` in a `numeric(10, 2)` column shows as `21.50`. A deleted row leaves the grid.
+After the commit, the grid shows each changed row as the database returned it. For example, the value `21.5` in a `numeric(10, 2)` column shows as `21.50`. A deleted row leaves the grid. A new row shows at the end of the grid with the values that the database stored, for example its new key.
 
 A new run cancels the changes that you did not commit.
 
-## 5. When a commit fails
+## 6. When a commit fails
 
 Each statement of a commit must change exactly one row. If a statement fails, or if it changes no row or more than one row, Tabloxide rolls back the transaction. Then no change is committed, and the changes stay in the grid. A red mark at the row number shows the row of the change that failed.
 
@@ -86,7 +96,7 @@ Each statement of a commit must change exactly one row. If a statement fails, or
 | "The tab has an open transaction. …" | You ran `BEGIN` in this tab. Run `COMMIT` or `ROLLBACK`, then commit the changes again. Tabloxide does not end or change your transaction. |
 | An error of the database, for example "invalid input syntax for type integer" | The new value does not fit the type of the column. Correct the value, then commit again. |
 
-## 6. Limits
+## 7. Limits
 
 - A commit finds a row by its primary key only. If a different session changed other columns of the row after your run, the commit writes your values over its values.
 - In a result that is not complete, you can change only the loaded rows. The first change closes the result, and the grid loads no more rows.

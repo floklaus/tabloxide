@@ -227,6 +227,8 @@ pub async fn apply_edits(
             RowChange::Update { .. } => Err(count_error(returned.len() as u64)),
             RowChange::Delete { .. } if end.affected_rows == 1 => Ok(None),
             RowChange::Delete { .. } => Err(count_error(end.affected_rows)),
+            RowChange::Insert { .. } if returned.len() == 1 => Ok(returned.into_iter().next()),
+            RowChange::Insert { .. } => Err(count_error(returned.len() as u64)),
         });
         match checked {
             Ok(row) => rows.push(row),

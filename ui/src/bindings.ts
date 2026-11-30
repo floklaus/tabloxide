@@ -1067,7 +1067,8 @@ export type EditOutcome = EditOutcome_Serialize | EditOutcome_Deserialize;
 export type EditOutcome_Deserialize = 
 /**
  *  The transaction is committed. `rows` has the row after the change for each
- *  update, in the sequence of the result columns, and `null` for each delete.
+ *  update and each insert, in the sequence of the result columns, and `null`
+ *  for each delete.
  */
 { type: "committed"; rows: ((string | null)[] | null)[] } | 
 /**
@@ -1080,7 +1081,8 @@ export type EditOutcome_Deserialize =
 export type EditOutcome_Serialize = 
 /**
  *  The transaction is committed. `rows` has the row after the change for each
- *  update, in the sequence of the result columns, and `null` for each delete.
+ *  update and each insert, in the sequence of the result columns, and `null`
+ *  for each delete.
  */
 { type: "committed"; rows: ((string | null)[] | null)[] } | 
 /**
@@ -2044,21 +2046,24 @@ export type Role = "user" | "assistant";
 
 /**
  *  A change of one row. `key` has the values of the key columns before the change,
- *  in the sequence of [`EditTarget::key`].
+ *  in the sequence of [`EditTarget::key`]. A new row has only the cells that the
+ *  user set. The other columns get their default values.
  */
 export type RowChange = RowChange_Serialize | RowChange_Deserialize;
 
 /**
  *  A change of one row. `key` has the values of the key columns before the change,
- *  in the sequence of [`EditTarget::key`].
+ *  in the sequence of [`EditTarget::key`]. A new row has only the cells that the
+ *  user set. The other columns get their default values.
  */
-export type RowChange_Deserialize = { type: "update"; key: string[]; cells: CellChange_Deserialize[] } | { type: "delete"; key: string[] };
+export type RowChange_Deserialize = { type: "update"; key: string[]; cells: CellChange_Deserialize[] } | { type: "delete"; key: string[] } | { type: "insert"; cells: CellChange_Deserialize[] };
 
 /**
  *  A change of one row. `key` has the values of the key columns before the change,
- *  in the sequence of [`EditTarget::key`].
+ *  in the sequence of [`EditTarget::key`]. A new row has only the cells that the
+ *  user set. The other columns get their default values.
  */
-export type RowChange_Serialize = { type: "update"; key: string[]; cells: CellChange_Serialize[] } | { type: "delete"; key: string[] };
+export type RowChange_Serialize = { type: "update"; key: string[]; cells: CellChange_Serialize[] } | { type: "delete"; key: string[] } | { type: "insert"; cells: CellChange_Serialize[] };
 
 /**  A column of the rows of "Ask about these rows". */
 export type RowColumn = RowColumn_Serialize | RowColumn_Deserialize;

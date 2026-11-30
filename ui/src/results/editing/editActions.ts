@@ -3,11 +3,15 @@ import { toMessage } from '../../lib/errors'
 import type { QueryState, QueryStore } from '../../query/queryStore'
 import {
   NO_EDITS,
+  addRow,
   committedRows,
+  removeNewRows,
   setCell,
   setDeleted,
+  setNewCell,
   toChanges,
   undoCell,
+  undoNewCell,
   type PendingEdits,
 } from './editModel'
 
@@ -131,6 +135,11 @@ export async function beginEdit(
 }
 
 /** Sets the new value of a cell. `null` is NULL. */
+/** The number of rows of the result. A larger row number is a new row. */
+function resultRowCount(store: QueryStore, index: number): number {
+  return rowsResult(store.getState(), index)?.outcome.rows.length ?? 0
+}
+
 export function editCell(
   store: QueryStore,
   index: number,
@@ -138,32 +147,68 @@ export function editCell(
   column: number,
   value: string | null,
 ) {
-  const original = rowsResult(store.getState(), index)?.outcome.rows[row]?.[
-    column
-  ]
+  const result = rowsResult(store.getState(), index)
+  if (!result) return
+  const count = result.outcome.rows.length
+  if (row >= count) {
+    changePending(store, index, (pending) =>
+      setNewCell(pending, row - count, column, value),
+    )
+    return
+  }
+  const original = result.outcome.rows[row]?.[column]
   if (original === undefined) return
   changePending(store, index, (pending) =>
     setCell(pending, row, column, value, original),
   )
 }
 
+/** Removes the change of a cell. A cell of a new row gets its default value again. */
 export function undoCellEdit(
   store: QueryStore,
   index: number,
   row: number,
   column: number,
 ) {
-  changePending(store, index, (pending) => undoCell(pending, row, column))
+  const count = resultRowCount(store, index)
+  changePending(store, index, (pending) =>
+    row >= count
+      ? undoNewCell(pending, row - count, column)
+      : undoCell(pending, row, column),
+  )
 }
 
-/** Marks rows for a delete, or removes the mark. */
+/**
+ * Marks rows for a delete, or removes the mark. A new row has nothing to delete
+ * in the database, thus it leaves the grid.
+ */
 export function markDeleted(
   store: QueryStore,
   index: number,
   rows: readonly number[],
   isDeleted: boolean,
 ) {
-  changePending(store, index, (pending) => setDeleted(pending, rows, isDeleted))
+  const count = resultRowCount(store, index)
+  const resultRows = rows.filter((row) => row < count)
+  const newRows = rows.filter((row) => row >= count).map((row) => row - count)
+  changePending(store, index, (pending) => {
+    const marked = setDeleted(pending, resultRows, isDeleted)
+    return isDeleted ? removeNewRows(marked, newRows) : marked
+  })
+}
+
+/** Adds a new row. Returns its row number in the grid, after the rows of the result. */
+export function addNewRow(store: QueryStore, index: number): number | null {
+  const state = store.getState()
+  if (!rowsResult(state, index) || editSessionOf(state, index).isCommitting) {
+    return null
+  }
+  changePending(store, index, addRow)
+  return (
+    resultRowCount(store, index) +
+    editSessionOf(store.getState(), index).pending.inserted.length -
+    1
+  )
 }
 
 export function discardEdits(store: QueryStore, index: number) {
@@ -268,6 +313,7 @@ function replaceRows(
   const statements = store.getState().statements.map((statement, i) => {
     if (i !== index || statement.outcome.type !== 'rows') return statement
     const rows = committedRows(statement.outcome.rows, rowOfChange, returned)
+    // A positive number: rows that left. A negative number: new rows.
     const removed = statement.outcome.rows.length - rows.length
     const total = statement.outcome.total_rows
     return {
