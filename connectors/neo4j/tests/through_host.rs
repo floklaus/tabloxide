@@ -8,8 +8,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tabloxide_connector_host::{ConnectorProcess, EngineRegistry, MANIFEST_FILE, RemoteAdapter};
 use tabloxide_core::{
-    ColumnKind, ConnectErrorKind, ConnectionProfile, DbAdapter, Engine, Outcome, QueryErrorKind,
-    QueryLanguage, QuerySession, RunLimits, RunTarget, Secret, TlsMode,
+    CellChange, ColumnKind, ConnectErrorKind, ConnectionProfile, DbAdapter, EditCheck, EditOutcome,
+    Engine, Outcome, QueryErrorKind, QueryLanguage, QuerySession, RowChange, RunLimits, RunTarget,
+    Secret, TlsMode,
 };
 use testcontainers_modules::testcontainers::core::{IntoContainerPort, WaitFor};
 use testcontainers_modules::testcontainers::runners::AsyncRunner;
@@ -770,4 +771,155 @@ async fn the_tls_mode_selects_encryption_and_the_certificate_check() {
         .run("RETURN 'tls' AS t", RunTarget::All, LIMITS)
         .await;
     assert_eq!(rows(&report.statements[0].outcome).1, [[text("tls")]]);
+}
+
+async fn first_rows(session: &QuerySession, statement: &str) -> Vec<Vec<Option<String>>> {
+    let report = session.run(statement, RunTarget::All, LIMITS).await;
+    rows(&report.statements[0].outcome).1
+}
+
+fn set(column: u32, value: &str) -> CellChange {
+    CellChange {
+        column,
+        value: Some(value.to_owned()),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn nodes_change_in_the_grid_in_one_transaction() {
+    let (_container, profile) = start_server(&[], &[]).await;
+    let adapter = start_connector().await;
+    let session = open(&adapter, &profile).await;
+    session
+        .run(
+            "CREATE (:Person {name: 'Ada', born: 1815, since: date('2020-01-01')}), \
+             (:Person {name: 'Alan', born: 1912})-[:KNOWS]->(:Person {name: 'Kurt', born: 1906})",
+            RunTarget::All,
+            LIMITS,
+        )
+        .await;
+    let statement =
+        "MATCH (p:Person) RETURN elementId(p) AS id, p.name, p.born, p.since ORDER BY p.name";
+    let report = session.run(statement, RunTarget::All, LIMITS).await;
+    let (columns, before) = rows(&report.statements[0].outcome);
+    let target = match session.check_edit(statement, &columns).await {
+        EditCheck::Editable { target } => target,
+        EditCheck::ReadOnly { reason } => panic!("{reason}"),
+    };
+    assert_eq!(target.read_only, [0]);
+    let id = |row: usize| before[row][0].clone().unwrap();
+
+    let changes = vec![
+        RowChange::Update {
+            key: vec![id(0)],
+            cells: vec![set(2, "1816"), set(3, "2021-02-03")],
+        },
+        RowChange::Insert {
+            cells: vec![set(1, "Grace"), set(2, "1906")],
+        },
+    ];
+    let shown = session.edit_statements(&target, &changes).await.unwrap();
+    assert!(shown[0].contains("v.`born` = 1816"), "{shown:?}");
+    assert!(
+        shown[0].contains("v.`since` = date('2021-02-03')"),
+        "{shown:?}"
+    );
+    assert!(shown[1].starts_with("CREATE (v:`Person`)"), "{shown:?}");
+    let outcome = session.apply_edits(&target, &changes).await;
+    let EditOutcome::Committed { rows: changed } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(
+        changed[0].as_ref().unwrap()[1..],
+        [text("Ada"), text("1816"), text("2021-02-03")]
+    );
+    assert_eq!(
+        changed[1].as_ref().unwrap()[1..3],
+        [text("Grace"), text("1906")]
+    );
+    let types = first_rows(
+        &session,
+        "MATCH (p:Person {name: 'Ada'}) RETURN valueType(p.born), valueType(p.since)",
+    )
+    .await;
+    assert_eq!(types[0], [text("INTEGER NOT NULL"), text("DATE NOT NULL")]);
+
+    // Alan has a relationship. Its delete fails, and the change before it goes back.
+    let failing = vec![
+        RowChange::Update {
+            key: vec![id(0)],
+            cells: vec![set(1, "Ada King")],
+        },
+        RowChange::Delete { key: vec![id(1)] },
+    ];
+    let outcome = session.apply_edits(&target, &failing).await;
+    let EditOutcome::Failed {
+        change,
+        error,
+        committed,
+    } = outcome
+    else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(change, Some(1));
+    assert!(error.message.contains("1 relationship."), "{error:?}");
+    assert!(committed.is_empty());
+    let names = first_rows(&session, "MATCH (p:Person) RETURN p.name ORDER BY p.name").await;
+    assert_eq!(
+        names,
+        [
+            [text("Ada")],
+            [text("Alan")],
+            [text("Grace")],
+            [text("Kurt")]
+        ]
+    );
+
+    // A node column: its JSON changes the properties and the labels.
+    let statement = "MATCH (n:Person) WHERE n.name = 'Kurt' RETURN n";
+    let report = session.run(statement, RunTarget::All, LIMITS).await;
+    let (columns, kurt) = rows(&report.statements[0].outcome);
+    let EditCheck::Editable { target } = session.check_edit(statement, &columns).await else {
+        panic!("read-only");
+    };
+    let mut node = json(&kurt[0][0]);
+    node["labels"] = serde_json::json!(["Person", "Logician"]);
+    node["properties"]["born"] = serde_json::json!(1907);
+    let changes = vec![
+        RowChange::Update {
+            key: vec![kurt[0][0].clone().unwrap()],
+            cells: vec![CellChange {
+                column: 0,
+                value: Some(node.to_string()),
+            }],
+        },
+        RowChange::Insert { cells: vec![] },
+    ];
+    let outcome = session.apply_edits(&target, &changes).await;
+    let EditOutcome::Committed { rows: changed } = outcome else {
+        panic!("{outcome:?}");
+    };
+    let changed = json(&changed[0].as_ref().unwrap()[0]);
+    assert_eq!(changed["labels"], serde_json::json!(["Person", "Logician"]));
+    assert_eq!(changed["properties"]["born"], 1907);
+    let count = first_rows(&session, "MATCH (n:Person) RETURN count(n)").await;
+    assert_eq!(count[0], [text("5")]);
+
+    // An element id that is gone finds no node.
+    let gone = vec![RowChange::Delete {
+        key: vec![r#"{"id":"4:00000000-0000-0000-0000-000000000000:999"}"#.to_owned()],
+    }];
+    let outcome = session.apply_edits(&target, &gone).await;
+    match outcome {
+        EditOutcome::Failed { change, error, .. } => {
+            assert_eq!(change, Some(0));
+            assert!(error.message.contains("not in the database"), "{error:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let other = session
+        .check_edit("MATCH (a)-[r]->(b) RETURN a, r, b", &columns)
+        .await;
+    assert!(matches!(other, EditCheck::ReadOnly { .. }));
 }

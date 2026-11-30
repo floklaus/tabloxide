@@ -25,6 +25,8 @@ const HELLO: u8 = 0x01;
 const GOODBYE: u8 = 0x02;
 const RESET: u8 = 0x0F;
 const RUN: u8 = 0x10;
+const BEGIN: u8 = 0x11;
+const COMMIT: u8 = 0x12;
 const DISCARD: u8 = 0x2F;
 const PULL: u8 = 0x3F;
 const LOGON: u8 = 0x6A;
@@ -175,6 +177,17 @@ impl Bolt {
     /// and the transaction timeout.
     pub fn run(&mut self, statement: &str, parameters: Value, extra: Value) {
         self.queue(RUN, vec![Value::from(statement), parameters, extra]);
+    }
+
+    /// Adds the start of an explicit transaction. `extra` has the database and the
+    /// access mode. A RUN in the transaction has an empty `extra`.
+    pub fn begin(&mut self, extra: Value) {
+        self.queue(BEGIN, vec![extra]);
+    }
+
+    /// Adds the commit of the explicit transaction. A RESET undoes the transaction.
+    pub fn commit(&mut self) {
+        self.queue(COMMIT, Vec::new());
     }
 
     /// Adds a request for the next `count` rows of the result. `-1` is all rows.

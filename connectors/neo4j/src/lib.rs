@@ -3,12 +3,15 @@
 //!
 //! The user writes Cypher. The connector talks to the server with Bolt 5, the binary
 //! protocol of Neo4j, and reads the rows in parts. Each statement is a transaction of
-//! its own. A node, a relationship, and a path are JSON in their cells, so that the
+//! its own, and a commit of the grid changes is one transaction. A node, a relationship, and a path are JSON in their cells, so that the
 //! graph view of Tabloxide can draw them.
 
 mod bolt;
 mod catalog;
+mod commit;
 mod connect;
+mod edit;
+mod edit_check;
 mod explain;
 mod packstream;
 mod session;
@@ -43,7 +46,7 @@ impl DbAdapter for Neo4jAdapter {
                 unix_socket: false,
                 file_database: false,
                 explain_plan: true,
-                row_edit: false,
+                row_edit: true,
                 measured_plan: true,
             },
         }

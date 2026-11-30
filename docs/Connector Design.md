@@ -400,3 +400,13 @@ Minor version 4 adds the operations `CheckEdit`, `EditStatements`, and `ApplyEdi
 - The commit uses a transaction if the server is a member of a replica set or a router of a sharded cluster (`hello`). On a single server, the changes run one by one.
 - The commit runs as a task with owned values, because the driver calls borrow a client session.
 
+### 13.4 Neo4j
+
+- The result of `MATCH (v[:Label…] [{…}]) [WHERE …] RETURN … [ORDER BY …] [SKIP …] [LIMIT …]` can change. A small tokenizer reads the statement (strings, names in backticks, comments). A clause word at the top level after MATCH makes the result read-only. `WITH` after `STARTS` or `ENDS` is an operator.
+- Each RETURN item is `v`, `v.name`, or `elementId(v)`. The target columns are `node`, `property:<name>`, and `id`. The key is the node column, else the `id` column. The `id` column cannot change. `detail` has the labels of the pattern as a JSON list, for CREATE.
+- The commit is one explicit Bolt transaction: `BEGIN`, the statements, `COMMIT`. A failure, a cancel, and the end of the query timeout send `RESET`, which undoes the transaction.
+- An update first reads the node by its element id in the transaction. A changed property keeps the type of its current value. A temporal value goes to the server as text in its function, for example `date($p1)`. A property without a value gets the type that JSON gives the text.
+- The JSON of a node column sets the changed properties, deletes the missing properties, and adds and deletes labels. A property cell of the same row wins over the node cell.
+- The server checks the relationships of a deleted node only at `COMMIT`. Thus the commit counts the relationships before each `DELETE`, so that the error has the row of the change.
+- The statements for the user have the parameters as literals. They read the current nodes for the types, as the commit does.
+

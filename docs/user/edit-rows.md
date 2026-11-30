@@ -56,6 +56,34 @@ db.orders.find({}, { _id: 0, customer: 1 })
 
 A replica set and a sharded cluster commit the changes in one transaction. A single server has no transactions: see part 5.
 
+### 1.3 Neo4j
+
+You can change, delete, and add the nodes of a result if these conditions are true:
+
+- The statement is `MATCH` with one node pattern and a variable, for example `(p:Person)`. It can have `WHERE`, `ORDER BY`, `SKIP`, and `LIMIT`. **Show rows** of a label in the Schema view makes a statement of this type.
+- Each item of `RETURN` is the node `p`, a property such as `p.name`, or `elementId(p)`. An item can have an `AS` name.
+- The result has the node or `elementId(p)`. Tabloxide finds each node by its element id.
+
+The column `elementId(p)` cannot change. A result with relationships, paths, `WITH`, `DISTINCT`, or an aggregation such as `count(p)` cannot change.
+
+A changed property keeps its type. For example, `12` in an integer property stays an integer, and `2026-11-29` in a date property stays a date. A property that the node does not have gets the type that JSON gives the text. For example, `12` becomes an integer, `"12"` becomes a string, and `Ann` becomes a string. NULL deletes the property.
+
+The cell of a node shows its JSON: `{"id": …, "labels": […], "properties": {…}}`. Change the labels or the properties in the JSON to change them on the node. If you delete a property from the JSON, the commit deletes the property of the node. The id cannot change. In a new row, the cell of the node can also be a JSON object of properties, for example `{"name": "Ann"}`.
+
+A new node gets the labels of the pattern. A delete fails if the node has relationships. Delete the relationships first, or use `DETACH DELETE` in a statement.
+
+```cypher
+// You can change the nodes of these results.
+MATCH (p:Person) RETURN p LIMIT 100
+MATCH (p:Person) WHERE p.born > 1900 RETURN elementId(p), p.name, p.born ORDER BY p.name
+
+// You cannot change the nodes of these results.
+MATCH (a:Person)-[r:KNOWS]->(b) RETURN a, r, b
+MATCH (p:Person) RETURN p.name, count(*)
+```
+
+Neo4j commits the changes in one transaction.
+
 ## 2. Change a cell
 
 1. Double-click the cell. You can also select the cell and push **F2** or **Enter**.
@@ -127,4 +155,5 @@ Each statement of a commit must change exactly one row. If a statement fails, or
 - The check of a result finds the table as the database finds it. In DuckDB, the case of the letters of a name is not important.
 - In DuckDB, a column of the type BLOB, MAP, or UNION cannot change. The grid shows these values in a form that DuckDB does not read back.
 - While a commit runs, you cannot change cells or run statements in the tab.
-- InfluxDB and Neo4j do not have changes in the grid.
+- In Neo4j, a property of the type point or byte array cannot change. A relationship cannot change in the grid.
+- InfluxDB does not have changes in the grid.

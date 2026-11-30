@@ -4,15 +4,18 @@
 //! result share the Bolt connection. The core runs one statement at a time.
 
 use crate::bolt::{Bolt, BoltError, Failure, Response};
+use crate::edit::{self, Node};
 use crate::packstream::{Value, map};
-use crate::{catalog, explain, value};
+use crate::{catalog, commit, edit_check, explain, value};
 use async_trait::async_trait;
+use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 use tabloxide_core::{
-    CancelHandle, Column, Completion, MAX_STATEMENT_MESSAGES, Page, PlanText, QueryError,
-    QueryErrorKind, RelationDetail, RelationInfo, ResultStream, SchemaInfo, ServerInfo, Session,
+    CancelHandle, Column, Completion, EditCheck, EditOutcome, EditTarget, MAX_STATEMENT_MESSAGES,
+    Page, PlanText, QueryError, QueryErrorKind, RelationDetail, RelationInfo, ResultStream,
+    RowChange, SchemaInfo, ServerInfo, Session,
 };
 use tokio::sync::{Mutex, watch};
 use tokio::time::Instant;
@@ -53,11 +56,11 @@ const COUNTERS: [(&str, &str, &str); 12] = [
     ("system-updates", "system update", "system updates"),
 ];
 
-fn cancelled() -> QueryError {
+pub(crate) fn cancelled() -> QueryError {
     QueryError::new(QueryErrorKind::Cancelled, "The statement was cancelled.")
 }
 
-fn timed_out() -> QueryError {
+pub(crate) fn timed_out() -> QueryError {
     QueryError::new(
         QueryErrorKind::Timeout,
         "The statement did not end in the query timeout of the connection.",
@@ -71,7 +74,7 @@ fn unknown_answer(answer: &impl std::fmt::Debug) -> QueryError {
     )
 }
 
-fn connection_lost(error: &BoltError) -> QueryError {
+pub(crate) fn connection_lost(error: &BoltError) -> QueryError {
     QueryError {
         detail: Some(error.to_string()),
         ..QueryError::new(
@@ -106,7 +109,7 @@ fn position(message: &str, statement: &str) -> Option<u32> {
 }
 
 /// Maps the failure of a statement to a query error.
-fn query_error(failure: &Failure, statement: &str) -> QueryError {
+pub(crate) fn query_error(failure: &Failure, statement: &str) -> QueryError {
     let code = failure.code.as_str();
     // The first line is the message. The other lines show the statement with a mark.
     let (message, rest) = failure
@@ -216,20 +219,20 @@ fn changes(summary: &Value) -> u64 {
 }
 
 /// The stop conditions of one statement: a cancel, and the end of the query timeout.
-struct Limits {
+pub(crate) struct Limits {
     signal: watch::Receiver<u64>,
     deadline: Option<Instant>,
 }
 
 #[derive(Debug)]
-enum Stop {
+pub(crate) enum Stop {
     Cancelled,
     TimedOut,
 }
 
 impl Limits {
     /// Runs `operation` until it completes, a cancel comes, or the timeout ends.
-    async fn guard<T>(&mut self, operation: impl Future<Output = T>) -> Result<T, Stop> {
+    pub(crate) async fn guard<T>(&mut self, operation: impl Future<Output = T>) -> Result<T, Stop> {
         let deadline = self.deadline;
         let limit = async {
             match deadline {
@@ -248,11 +251,11 @@ impl Limits {
 }
 
 /// The connection, and if a result has rows on the server.
-struct Connection {
-    bolt: Bolt,
+pub(crate) struct Connection {
+    pub(crate) bolt: Bolt,
     /// `true` while the server has rows of a result. The next statement must end it
     /// first.
-    is_streaming: bool,
+    pub(crate) is_streaming: bool,
 }
 
 impl Connection {
@@ -263,7 +266,7 @@ impl Connection {
     /// - A result that still has rows on the server gets DISCARD. It keeps its
     ///   changes. If the server refuses the DISCARD, for example because it ended
     ///   the transaction, a RESET follows.
-    async fn end_result(&mut self) -> Result<(), BoltError> {
+    pub(crate) async fn end_result(&mut self) -> Result<(), BoltError> {
         if self.bolt.pending() > 0 {
             self.is_streaming = false;
             return self.bolt.reset().await;
@@ -281,7 +284,7 @@ impl Connection {
 
     /// Stops the statement that runs, after a cancel or a timeout. The server undoes
     /// its changes. If the server does not answer, the connection is broken.
-    async fn stop(&mut self) {
+    pub(crate) async fn stop(&mut self) {
         self.is_streaming = false;
         if tokio::time::timeout(RESET_LIMIT, self.bolt.reset())
             .await
@@ -615,6 +618,66 @@ impl Session for Neo4jSession {
 
     async fn sample_statement(&self, schema: &str, relation: &str, limit: u32) -> String {
         catalog::sample_statement(schema, relation, limit)
+    }
+
+    async fn check_edit(&mut self, statement: &str, columns: &[String]) -> EditCheck {
+        if self.read_only {
+            return EditCheck::ReadOnly {
+                reason: "The connection is read-only.".to_owned(),
+            };
+        }
+        edit_check::check(statement, columns)
+    }
+
+    async fn edit_statements(
+        &mut self,
+        target: &EditTarget,
+        changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        // The types of the changed properties come from the current nodes.
+        let ids: Vec<Value> = changes
+            .iter()
+            .filter_map(|change| match change {
+                RowChange::Update { key, .. } => edit::key_id(target, key).ok().map(Value::String),
+                _ => None,
+            })
+            .collect();
+        let mut current = HashMap::new();
+        if !ids.is_empty() {
+            let (rows, _) = self
+                .query(
+                    "MATCH (v) WHERE elementId(v) IN $ids RETURN v",
+                    map([("ids", Value::List(ids))]),
+                )
+                .await?;
+            for node in rows.iter().filter_map(|row| Node::from_value(row.first()?)) {
+                current.insert(node.id.clone(), node);
+            }
+        }
+        changes
+            .iter()
+            .map(|change| {
+                let node = match change {
+                    RowChange::Update { key, .. } => edit::key_id(target, key)
+                        .ok()
+                        .and_then(|id| current.get(&id)),
+                    _ => None,
+                };
+                edit::plan(target, change, node).map(|planned| format!("{};", planned.display()))
+            })
+            .collect()
+    }
+
+    async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
+        if self.read_only {
+            return commit::read_only_outcome();
+        }
+        let mut limits = self.limits();
+        let extra = self.extra();
+        let mut connection = self.connection.lock().await;
+        connection
+            .commit_changes(&mut limits, extra, target, changes)
+            .await
     }
 
     async fn read_plan(&mut self, statement: &str, run: bool) -> Result<PlanText, QueryError> {
