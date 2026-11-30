@@ -443,6 +443,13 @@
       "w": 1200,
       "h": 760,
       "title": "Panels: maximize or hide each panel"
+    },
+    "GridEditConnectors.dc.html": {
+      "x": 0,
+      "y": 21180,
+      "w": 1200,
+      "h": 900,
+      "title": "Grid editing through the connectors: MongoDB, Neo4j, InfluxDB 3 (built on 2026-11-29)"
     }
   },
   "order": [
@@ -506,6 +513,7 @@
     "ChartHighContrast.dc.html",
     "GridEdit.dc.html",
     "GridEditStates.dc.html",
+    "GridEditConnectors.dc.html",
     "Panels.dc.html"
   ],
   "notes": {
@@ -646,7 +654,7 @@
       "x": 3840,
       "y": 20260,
       "w": 440,
-      "text": "Built on 2026-11-28 and 2026-11-29 (new rows on 2026-11-29):\n\n1. Grid editing works for PostgreSQL and DuckDB. The statement must read one table with a primary key.\n2. Add a row (Insert) adds a new row at the end. A cell that the user does not set gets the default value of its column.\n3. The changes stay in the grid until Commit. One transaction. Each statement must change exactly one row, else the transaction rolls back.\n4. The rule of the environment decides if a commit asks first.\n5. A temporary table, a read-only connection, and DuckDB BLOB, MAP, and UNION columns cannot change.\n6. Each panel has Maximize (Ctrl+Shift+M) and Hide in its header.\n7. Database connections: tags, a filter, and a status mark with a tooltip on each card.",
+      "text": "Built on 2026-11-28 and 2026-11-29 (new rows on 2026-11-29):\n\n1. Grid editing works for PostgreSQL and DuckDB (one table with a primary key), MongoDB (find() with _id), Neo4j (MATCH of one node pattern), and InfluxDB 3 (new rows only).\n2. Add a row (Insert) adds a new row at the end. A cell that the user does not set gets the default value of its column.\n3. The changes stay in the grid until Commit. One transaction if the database has transactions. Each statement must change exactly one row, else the transaction rolls back.\n4. The rule of the environment decides if a commit asks first.\n5. A temporary table, a read-only connection, and DuckDB BLOB, MAP, and UNION columns cannot change.\n6. Each panel has Maximize (Ctrl+Shift+M) and Hide in its header.\n7. Database connections: tags, a filter, and a status mark with a tooltip on each card.\n8. MongoDB on a single server has no transaction. The commit then always asks, runs the changes one by one, and keeps the changes before a failure.\n\nOpen points: the link says Show SQL also for MongoDB, Cypher, and line protocol. The review dialog puts a semicolon after each line of the line protocol.",
       "fill": "orange"
     }
   },

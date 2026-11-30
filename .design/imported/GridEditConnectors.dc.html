@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid editing through the connectors: MongoDB, Neo4j, InfluxDB 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+button,input,select,textarea{font:inherit}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 1200px; height: 900px; padding: 24px; background: #eceef2; color: #1b1f27; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.4; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 24px">
+
+<section aria-labelledby="gec-a" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="gec-a" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">1. MongoDB on a single server: no transaction, Tabloxide always asks</h2>
+<div style="padding: 20px; border-radius: 10px; background: rgba(27, 31, 39, 0.35); display: flex; justify-content: center">
+<div role="dialog" aria-labelledby="gec-dialog" style="width: 100%; padding: 18px 20px; border-radius: 14px; background: #ffffff; box-shadow: 0 12px 32px rgba(27, 31, 39, 0.18); display: flex; flex-direction: column; gap: 12px">
+<h3 id="gec-dialog" style="margin: 0; font-size: 18px; font-weight: 600">Commit the changes?</h3>
+<p style="margin: 0; padding: 8px 12px; border: 1px solid #f3c2c2; border-radius: 8px; background: #fdf1f1; color: #b91c1c; font-size: 13px"><strong>Shop dev</strong> has no transaction for these changes. They run one by one and stop at the first failure. The changes before a failure stay in the database.</p>
+<pre style="margin: 0; padding: 10px; border: 1px solid #e1e4ea; border-radius: 6px; background: #f4f5f7; font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap">db.getSiblingDB("shop").getCollection("orders").updateOne({ _id: 2 }, { $set: { "customer": "Ann" } });
+db.getSiblingDB("shop").getCollection("orders").deleteOne({ _id: 5 });
+db.getSiblingDB("shop").getCollection("orders").insertOne({ "customer": "Nora", "total": 12 });</pre>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 13px">Cancel</button>
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #b91c1c; border-radius: 6px; background: #b91c1c; color: #ffffff; font-size: 13px; font-weight: 600">Commit</button>
+</div>
+</div>
+</div>
+<p style="margin: 0; color: #5b6472; font-size: 12px">A replica set and a sharded cluster use one transaction. Then the rule of the environment decides, as for PostgreSQL.</p>
+</section>
+
+<section aria-labelledby="gec-b" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="gec-b" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">2. MongoDB: the commit stopped, the first change stays</h2>
+<div style="padding: 12px; border: 1px solid #e1e4ea; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 10px">
+<p role="alert" style="margin: 0; padding: 8px 12px; border: 1px solid #f3c2c2; border-radius: 8px; background: #fdf1f1; color: #b91c1c; font-size: 13px">The commit stopped at a failure. The first change stays in the database. The other changes are not committed. total: `many` is not a number. The red mark at the row number shows the row.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid #b45309; border-radius: 6px; background: #f7eee6; font-size: 13px">
+<span>1 changed row, 1 new row. Not committed.</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Show SQL</button>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Discard</button>
+<button type="button" style="height: 28px; padding: 0 12px; border: 1px solid #2563eb; border-radius: 6px; background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 600">Commit</button>
+</div>
+<div role="grid" aria-label="Result rows" style="border: 1px solid #e1e4ea; border-radius: 6px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums">
+<div role="row" style="display: grid; grid-template-columns: 48px 60px 1fr 80px; height: 32px; align-items: center; background: #f4f5f7; border-bottom: 1px solid #e1e4ea; font-weight: 600">
+<span role="columnheader" style="padding: 0 8px; color: #5b6472; text-align: right">#</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right; color: #5b6472" title="Cannot change">_id</span>
+<span role="columnheader" style="padding: 0 8px">customer</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">total</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 60px 1fr 80px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">1</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right; color: #5b6472">2</span>
+<span role="gridcell" style="padding: 0 8px" title="Committed">Ann</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">40</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 60px 1fr 80px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f4f5f7">
+<span role="rowheader" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; color: #5b6472; box-shadow: inset 3px 0 0 #b91c1c">2</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right; color: #5b6472">3</span>
+<span role="gridcell" style="padding: 0 8px">Ben</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">many</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 60px 1fr 80px; height: 32px; align-items: center">
+<span role="rowheader" title="New row. Not committed." style="padding: 0 8px; color: #15803d; font-weight: 600; text-align: right">New</span>
+<span role="gridcell" style="padding: 0 8px; color: #5b6472; font-style: italic; text-align: right">DEFAULT</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">Nora</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">12</span>
+</div>
+</div>
+<p style="margin: 0; color: #5b6472; font-size: 12px">Row 1 is committed and has no colour now. Row 2 and the new row stay in the grid for a correction.</p>
+</div>
+</section>
+
+<section aria-labelledby="gec-c" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="gec-c" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">3. Neo4j: nodes with properties, statements in Cypher</h2>
+<div style="padding: 12px; border: 1px solid #e1e4ea; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 10px">
+<pre style="margin: 0; padding: 8px 10px; border: 1px solid #e1e4ea; border-radius: 6px; background: #f4f5f7; font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 12px; white-space: pre-wrap">MATCH (p:Person) RETURN elementId(p) AS id, p.name, p.born, p.since</pre>
+<div role="grid" aria-label="Result rows" style="border: 1px solid #e1e4ea; border-radius: 6px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums">
+<div role="row" style="display: grid; grid-template-columns: 48px 110px 1fr 70px 110px; height: 32px; align-items: center; background: #f4f5f7; border-bottom: 1px solid #e1e4ea; font-weight: 600">
+<span role="columnheader" style="padding: 0 8px; color: #5b6472; text-align: right">#</span>
+<span role="columnheader" style="padding: 0 8px; color: #5b6472" title="Cannot change">id</span>
+<span role="columnheader" style="padding: 0 8px">p.name</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">p.born</span>
+<span role="columnheader" style="padding: 0 8px">p.since</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 110px 1fr 70px 110px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">1</span>
+<span role="gridcell" style="padding: 0 8px; color: #5b6472; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">4:9c1e…:0</span>
+<span role="gridcell" style="padding: 0 8px">Ada</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">1816</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">2021-02-03</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 110px 1fr 70px 110px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f6e3e3; color: #5b6472; text-decoration: line-through">
+<span role="rowheader" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; color: #5b6472; text-decoration: none">2</span>
+<span role="gridcell" style="padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">4:9c1e…:3</span>
+<span role="gridcell" style="padding: 0 8px">Lin</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">1931</span>
+<span role="gridcell" style="padding: 0 8px; font-style: italic">NULL</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 110px 1fr 70px 110px; height: 32px; align-items: center">
+<span role="rowheader" title="New row. Not committed." style="padding: 0 8px; color: #15803d; font-weight: 600; text-align: right">New</span>
+<span role="gridcell" style="padding: 0 8px; color: #5b6472; font-style: italic">DEFAULT</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">Grace</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">1906</span>
+<span role="gridcell" style="padding: 0 8px; color: #5b6472; font-style: italic">DEFAULT</span>
+</div>
+</div>
+<pre aria-label="Statements of the commit" style="margin: 0; padding: 10px; border: 1px solid #e1e4ea; border-radius: 6px; background: #f4f5f7; font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap">MATCH (v) WHERE elementId(v) = '4:9c1e…:0' SET v.`born` = 1816, v.`since` = date('2021-02-03') RETURN v;
+MATCH (v) WHERE elementId(v) = '4:9c1e…:3' DELETE v;
+CREATE (v:`Person`) SET v.`born` = 1906, v.`name` = 'Grace' RETURN v;</pre>
+<p style="margin: 0; color: #5b6472; font-size: 12px">A property keeps its type: <code>1816</code> stays an integer, <code>2021-02-03</code> stays a date. One transaction. A node with relationships cannot be deleted: the red mark shows its row.</p>
+</div>
+</section>
+
+<section aria-labelledby="gec-d" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="gec-d" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">4. InfluxDB 3: only new rows, written as line protocol</h2>
+<div style="padding: 12px; border: 1px solid #e1e4ea; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid #b45309; border-radius: 6px; background: #f7eee6; font-size: 13px">
+<span>2 new rows. Not committed.</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Show SQL</button>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Discard</button>
+<button type="button" style="height: 28px; padding: 0 12px; border: 1px solid #2563eb; border-radius: 6px; background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 600">Commit</button>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; font-size: 13px">
+<span>▸ Columns</span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Copy cell</button>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Copy row</button>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Add a row</button>
+</div>
+<div role="grid" aria-label="Result rows" style="position: relative; border: 1px solid #e1e4ea; border-radius: 6px; overflow: visible; font-size: 13px; font-variant-numeric: tabular-nums">
+<div role="row" style="display: grid; grid-template-columns: 48px 170px 1fr 70px 50px; height: 32px; align-items: center; background: #f4f5f7; border-bottom: 1px solid #e1e4ea; font-weight: 600">
+<span role="columnheader" style="padding: 0 8px; color: #5b6472; text-align: right">#</span>
+<span role="columnheader" style="padding: 0 8px">time</span>
+<span role="columnheader" style="padding: 0 8px">room</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">temp</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">co</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 170px 1fr 70px 50px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">1</span>
+<span role="gridcell" style="padding: 0 8px">2026-11-29T10:02:00</span>
+<span role="gridcell" style="padding: 0 8px">Kitchen</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">22.7</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">1</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 170px 1fr 70px 50px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" title="New row. Not committed." style="padding: 0 8px; color: #15803d; font-weight: 600; text-align: right">New</span>
+<span role="gridcell" style="padding: 0 8px; color: #5b6472; font-style: italic" title="The time of the commit">DEFAULT</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">Hall</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">19</span>
+<span role="gridcell" style="padding: 0 8px; color: #5b6472; font-style: italic; text-align: right">DEFAULT</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 170px 1fr 70px 50px; height: 32px; align-items: center">
+<span role="rowheader" title="New row. Not committed." style="padding: 0 8px; color: #15803d; font-weight: 600; text-align: right">New</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">2026-11-29T09:00:00Z</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">Hall</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">18.5</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">0</span>
+</div>
+<div role="menu" aria-label="Actions for the cell of room in row 1" style="position: absolute; left: 230px; top: 50px; width: 240px; padding: 4px; border: 1px solid #d5d9e0; border-radius: 8px; background: #ffffff; box-shadow: 0 8px 24px rgba(27, 31, 39, 0.16); font-size: 13px">
+<button type="button" role="menuitem" aria-disabled="true" style="width: 100%; height: 28px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #7f8898; text-align: left"><span style="flex-grow: 1">Edit the cell</span><span style="font-size: 12px">F2</span></button>
+<button type="button" role="menuitem" aria-disabled="true" style="width: 100%; height: 28px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #7f8898; text-align: left">Set to NULL</button>
+<button type="button" role="menuitem" aria-disabled="true" style="width: 100%; height: 28px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #7f8898; text-align: left">Undo the change of the cell</button>
+<div role="separator" style="height: 1px; margin: 4px 0; background: #e1e4ea"></div>
+<button type="button" role="menuitem" style="width: 100%; height: 28px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: #eaf1fe; color: #1b1f27; text-align: left"><span style="flex-grow: 1">Add a row</span><span style="color: #5b6472; font-size: 12px">Insert</span></button>
+<button type="button" role="menuitem" aria-disabled="true" style="width: 100%; height: 28px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #7f8898; text-align: left"><span style="flex-grow: 1">Delete the row</span><span style="font-size: 12px">Delete</span></button>
+</div>
+</div>
+<pre aria-label="Statements of the commit" style="margin: 0; padding: 10px; border: 1px solid #e1e4ea; border-radius: 6px; background: #f4f5f7; font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap">home,room=Hall temp=19.0;
+home,room=Hall temp=18.5,co=0i 1795942800000000000;</pre>
+<p style="margin: 0; color: #5b6472; font-size: 12px">Rows of the result cannot change or leave: InfluxDB 3 has no update and no delete of a point. A row without a time gets the time of the commit. The server writes all lines or no line.</p>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
