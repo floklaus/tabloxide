@@ -7,7 +7,10 @@ rust-version.workspace = true
 
 [lib]
 name = "tabloxide_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Only the desktop binary uses this library. Tauri's mobile targets need
+# "staticlib" (iOS) and "cdylib" (Android). Each of these types adds a large
+# file to every build, so add them again only for a mobile target.
+crate-type = ["rlib"]
 
 [lints]
 workspace = true
