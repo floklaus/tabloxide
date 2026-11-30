@@ -132,6 +132,11 @@ runs:
       shell: bash
       run: cargo test -p tabloxide-connector-neo4j -- --ignored
 
+    - name: Test the MySQL connector against a real server
+      if: runner.os == 'Linux'
+      shell: bash
+      run: cargo test -p tabloxide-connector-mysql -- --ignored
+
     - name: Check that the TypeScript bindings are current
       shell: bash
       run: git diff --exit-code -- ui/src/bindings.ts
