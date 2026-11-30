@@ -48,9 +48,17 @@ export const INFLUXDB: Engine = 'influxdb'
 /** The default database and the default user of a new Neo4j connection. */
 const NEO4J_DEFAULTS = { engine: 'neo4j', database: 'neo4j', user: 'neo4j' }
 
+/** MySQL: the database is optional, and the socket is a file. */
+export const MYSQL: Engine = 'mysql'
+
 /** `true` if the secret of a connection of the engine is a token, without a user. */
 export function hasToken(engine: Engine): boolean {
   return engine === INFLUXDB
+}
+
+/** `true` if the connector of the engine reads extra parameters. */
+export function hasParams(engine: Engine): boolean {
+  return engine !== INFLUXDB && engine !== MYSQL
 }
 const AUTH_SOURCE_PARAM = 'authSource'
 const SRV_PARAM = 'srv'
@@ -243,9 +251,9 @@ export function toProfile(draft: ConnectionDraft): DraftResult {
     draft.queryTimeoutSecs.trim() === ''
       ? undefined
       : parseInteger(draft.queryTimeoutSecs)
-  // The form does not show the parameters of a token engine. Thus their text
-  // cannot stop a save.
-  const params = hasToken(draft.engine) ? {} : parseParams(draft.params)
+  // The form does not show the parameters of an engine without parameters. Thus
+  // their text cannot stop a save.
+  const params = hasParams(draft.engine) ? parseParams(draft.params) : {}
 
   const issues: ValidationIssue[] = [
     port === null ? { field: 'port', message: 'Enter a number.' } : null,

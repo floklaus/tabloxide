@@ -20,6 +20,7 @@ const KNOWN_LABELS: Record<string, string> = {
   mongodb: 'MongoDB',
   influxdb: 'InfluxDB 3',
   neo4j: 'Neo4j',
+  mysql: 'MySQL',
 }
 
 /** The languages of the known engines, for the same cases. */
@@ -29,6 +30,7 @@ const KNOWN_LANGUAGES: Record<string, QueryLanguage_Serialize> = {
   mongodb: 'mongodb-shell',
   influxdb: 'sql',
   neo4j: 'cypher',
+  mysql: 'sql-mysql',
 }
 
 const capabilities = (
@@ -96,6 +98,16 @@ export const DEFAULT_ENGINES: EngineEntry_Serialize[] = [
       language: 'cypher',
       defaultPort: 7687,
       capabilities: capabilities(false, false),
+    },
+    source: { type: 'available' },
+  },
+  {
+    info: {
+      engine: 'mysql',
+      displayName: 'MySQL',
+      language: 'sql-mysql',
+      defaultPort: 3306,
+      capabilities: capabilities(false, true),
     },
     source: { type: 'available' },
   },

@@ -83,6 +83,16 @@ fn official_connectors() -> Vec<EngineInfo> {
             default_port: Some(7687),
             capabilities,
         },
+        EngineInfo {
+            engine: Engine::new("mysql"),
+            display_name: "MySQL".to_owned(),
+            language: tabloxide_core::QueryLanguage::SqlMysql,
+            default_port: Some(3306),
+            capabilities: tabloxide_core::Capabilities {
+                unix_socket: true,
+                ..capabilities
+            },
+        },
     ]
 }
 
@@ -424,10 +434,10 @@ mod tests {
             .collect();
         assert_eq!(
             to_download,
-            ["influxdb", "neo4j"],
+            ["influxdb", "neo4j", "mysql"],
             "MongoDB is installed, so it is not in the list to download"
         );
-        assert_eq!(list.len(), 4);
+        assert_eq!(list.len(), 5);
         assert_eq!(list[0].source, EngineSource::BuiltIn);
         assert_eq!(list[1].info.engine.as_str(), "mongodb");
         assert!(matches!(
@@ -456,9 +466,9 @@ mod tests {
 
         let list = registry(installed.path(), Some(development.path())).list();
 
-        // The built-in engine, the development connector, and two connectors to
+        // The built-in engine, the development connector, and three connectors to
         // download.
-        assert_eq!(list.len(), 4);
+        assert_eq!(list.len(), 5);
         assert_eq!(list[2].source, EngineSource::Available);
         assert!(
             matches!(&list[1].source, EngineSource::Development { version, .. } if version == "0.0.1")

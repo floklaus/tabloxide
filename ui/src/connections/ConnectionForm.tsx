@@ -10,6 +10,8 @@ import {
 import { Field } from './Field'
 import {
   MONGODB,
+  MYSQL,
+  hasParams,
   hasToken,
   isFileEngine,
   issueFor,
@@ -131,6 +133,8 @@ export function ConnectionForm({
   const hasSocket =
     findEngine(draft.engine)?.info.capabilities.unixSocket ??
     draft.engine === 'postgres'
+  // PostgreSQL names the folder of the socket, MySQL names the socket file.
+  const isMysql = draft.engine === MYSQL
 
   /** Lets the user select a database file. A file in the workspace gets a relative path. */
   const chooseFile = async () => {
@@ -223,7 +227,10 @@ export function ConnectionForm({
                   />
                 )}
               </Field>
-              <Field label="Database" error={error('database')}>
+              <Field
+                label={isMysql ? 'Database (optional)' : 'Database'}
+                error={error('database')}
+              >
                 {(props) => (
                   <input {...props} type="text" {...text('database')} />
                 )}
@@ -367,9 +374,13 @@ export function ConnectionForm({
               <div className="form__grid">
                 {hasSocket && (
                   <Field
-                    label="Socket directory"
+                    label={isMysql ? 'Socket file' : 'Socket directory'}
                     error={error('socket_path')}
-                    hint="Unix socket directory. When it has a value, the host is ignored."
+                    hint={
+                      isMysql
+                        ? 'The Unix socket file of the server, for example /run/mysqld/mysqld.sock. When it has a value, the host is ignored.'
+                        : 'Unix socket directory. When it has a value, the host is ignored.'
+                    }
                   >
                     {(props) => (
                       <input {...props} type="text" {...text('socketPath')} />
@@ -391,7 +402,7 @@ export function ConnectionForm({
                 </Field>
                 {queryTimeoutField}
               </div>
-              {!usesToken && (
+              {hasParams(draft.engine) && (
                 <Field
                   label="Extra parameters"
                   error={error('params')}

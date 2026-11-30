@@ -625,6 +625,21 @@ mod tests {
     }
 
     #[test]
+    fn each_sql_dialect_has_a_note() {
+        let mysql = language_guide(QueryLanguage::SqlMysql, "MySQL");
+        let tsql = language_guide(QueryLanguage::SqlTsql, "SQL Server");
+        let oracle = language_guide(QueryLanguage::SqlOracle, "Oracle Database");
+
+        assert!(mysql.starts_with("Query language: SQL in the dialect of MySQL."));
+        assert!(mysql.contains("backticks"));
+        assert!(mysql.contains("Do not write DELIMITER lines"));
+        assert!(tsql.contains("square brackets"));
+        assert!(tsql.contains("a line with only GO"));
+        assert!(oracle.contains("FROM dual"));
+        assert!(oracle.contains("only a slash (/)"));
+    }
+
+    #[test]
     fn the_guide_of_influxdb_tells_what_is_special_about_its_sql() {
         let influx = language_guide(QueryLanguage::Sql, "InfluxDB 3");
         let postgres = language_guide(QueryLanguage::Sql, "PostgreSQL");

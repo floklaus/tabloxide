@@ -3,6 +3,7 @@ import {
   siDuckdb,
   siInfluxdb,
   siMongodb,
+  siMysql,
   siNeo4j,
   siPostgresql,
 } from 'simple-icons'
@@ -22,6 +23,7 @@ const ENGINE_MARKS: Record<string, Mark | undefined> = {
   mongodb: siMongodb,
   influxdb: siInfluxdb,
   neo4j: siNeo4j,
+  mysql: siMysql,
 }
 
 const AI_MARKS: Record<AiProvider, Mark> = {
