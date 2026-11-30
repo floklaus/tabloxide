@@ -84,6 +84,30 @@ MATCH (p:Person) RETURN p.name, count(*)
 
 Neo4j commits the changes in one transaction.
 
+### 1.4 InfluxDB 3
+
+InfluxDB 3 cannot change or delete a point. Thus you can only add rows to a result. These conditions must be true:
+
+- The statement reads one measurement: `SELECT <columns> FROM <measurement>`, with optional `WHERE`, `ORDER BY`, `LIMIT`, and `OFFSET`. **Show rows** in the Schema view makes a statement of this type.
+- Each column of the result is a column of the measurement, without an alias or an expression.
+- The result has at least one field column.
+
+A new row must have a value in at least one field. Each value must fit the type of its field: an integer, an unsigned integer, a number, `true` or `false`, or a string. A tag without a value is not in the new point.
+
+Write the time as `2026-11-29T10:00:00Z`. A new row without a time gets the time of the commit. If a new row has the same tags and the same time as a point in the measurement, InfluxDB writes its fields into that point.
+
+```sql
+-- You can add rows to these results.
+SELECT * FROM home ORDER BY time DESC LIMIT 100;
+SELECT time, room, temp FROM home WHERE room = 'Kitchen';
+
+-- You cannot add rows to these results.
+SELECT room, avg(temp) FROM home GROUP BY room;
+SELECT temp * 2 AS double_temp FROM home;
+```
+
+InfluxDB writes all new rows of a commit or no new row.
+
 ## 2. Change a cell
 
 1. Double-click the cell. You can also select the cell and push **F2** or **Enter**.
@@ -156,4 +180,4 @@ Each statement of a commit must change exactly one row. If a statement fails, or
 - In DuckDB, a column of the type BLOB, MAP, or UNION cannot change. The grid shows these values in a form that DuckDB does not read back.
 - While a commit runs, you cannot change cells or run statements in the tab.
 - In Neo4j, a property of the type point or byte array cannot change. A relationship cannot change in the grid.
-- InfluxDB does not have changes in the grid.
+- In InfluxDB 3, you can only add rows. **Show SQL** shows the new points in the line protocol of InfluxDB.

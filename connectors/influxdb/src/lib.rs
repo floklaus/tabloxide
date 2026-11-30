@@ -11,6 +11,7 @@
 mod catalog;
 mod client;
 mod connect;
+mod edit;
 mod explain;
 mod session;
 mod tls;
@@ -44,7 +45,7 @@ impl DbAdapter for InfluxAdapter {
                 unix_socket: false,
                 file_database: false,
                 explain_plan: true,
-                row_edit: false,
+                row_edit: true,
                 measured_plan: true,
             },
         }

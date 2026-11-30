@@ -152,6 +152,77 @@ impl Client {
     }
 }
 
+/// The answer of the server to a write that it refused.
+#[derive(Debug)]
+pub enum WriteError {
+    /// The request did not complete, for example because the connection closed.
+    Connection(String),
+    /// The server refused the lines. The body has the cause.
+    Refused { status: u16, body: String },
+}
+
+/// The largest answer of a refused write that the connector reads.
+const MAX_WRITE_ANSWER_BYTES: usize = 256 * 1024;
+
+/// Encodes a text for a query parameter of a URL.
+fn url_encoded(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                char::from(byte).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
+impl Client {
+    /// Writes lines of the line protocol with times in nanoseconds. With
+    /// `accept_partial=false`, the server writes all lines or no line.
+    ///
+    /// # Errors
+    ///
+    /// Returns the cause if the request fails or the server refuses the lines.
+    pub async fn write_lines(&self, lines: String) -> Result<(), WriteError> {
+        let path = format!(
+            "/api/v3/write_lp?db={}&precision=nanosecond&accept_partial=false",
+            url_encoded(&self.database)
+        );
+        let mut request = http::Request::post(path)
+            .header(http::header::CONTENT_TYPE, "text/plain; charset=utf-8");
+        if let Some(authorization) = &self.authorization {
+            let mut value = http::HeaderValue::from_bytes(authorization.as_bytes())
+                .map_err(|error| WriteError::Connection(error.to_string()))?;
+            value.set_sensitive(true);
+            request = request.header(http::header::AUTHORIZATION, value);
+        }
+        let request = request
+            .body(tonic::body::Body::new(http_body_util::Full::new(
+                bytes::Bytes::from(lines),
+            )))
+            .map_err(|error| WriteError::Connection(error.to_string()))?;
+        let response = self
+            .channel
+            .clone()
+            .oneshot(request)
+            .await
+            .map_err(|error| WriteError::Connection(error.to_string()))?;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(());
+        }
+        let body = http_body_util::Limited::new(response.into_body(), MAX_WRITE_ANSWER_BYTES)
+            .collect()
+            .await
+            .map(|collected| String::from_utf8_lossy(&collected.to_bytes()).into_owned())
+            .unwrap_or_default();
+        Err(WriteError::Refused {
+            status: status.as_u16(),
+            body,
+        })
+    }
+}
+
 /// Writes the product and the version, for example `Core 3.8.0`. The text has only
 /// the characters of a version, because it comes from the server.
 fn version_text(version: String, build: Option<String>) -> Option<String> {
@@ -195,5 +266,11 @@ mod tests {
         assert_eq!(text("3.8.0", Some("<b>")).as_deref(), Some("3.8.0"));
         assert_eq!(text("<script>", Some("Core")), None);
         assert_eq!(text("", None), None);
+    }
+
+    #[test]
+    fn a_database_name_is_encoded_for_the_url() {
+        assert_eq!(url_encoded("sensors"), "sensors");
+        assert_eq!(url_encoded("a b&c=d/é"), "a%20b%26c%3Dd%2F%C3%A9");
     }
 }

@@ -1,7 +1,7 @@
 //! One InfluxDB 3 session: it runs SQL statements and reads the catalog.
 
-use crate::client::{Client, status_of};
-use crate::{catalog, explain, value};
+use crate::client::{Client, WriteError, status_of};
+use crate::{catalog, edit, explain, value};
 use arrow_array::RecordBatch;
 use arrow_flight::decode::FlightRecordBatchStream;
 use async_trait::async_trait;
@@ -10,8 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tabloxide_core::sql::first_keyword;
 use tabloxide_core::{
-    CancelHandle, Column, Completion, Page, PlanText, QueryError, QueryErrorKind, RelationDetail,
-    RelationInfo, ResultStream, Row, SchemaInfo, ServerInfo, Session,
+    CancelHandle, Column, Completion, EditCheck, EditOutcome, EditTarget, Page, PlanText,
+    QueryError, QueryErrorKind, RelationDetail, RelationInfo, ResultStream, Row, RowChange,
+    SchemaInfo, ServerInfo, Session,
 };
 use tokio::sync::watch;
 use tokio::time::Instant;
@@ -126,6 +127,15 @@ impl Limits {
             () = limit => Err(timed_out()),
         }
     }
+}
+
+/// The time now in nanoseconds since 1970.
+fn now_nanos() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_nanos()).unwrap_or(i64::MAX)
+        })
 }
 
 /// Cancels the active statement of a session.
@@ -266,6 +276,134 @@ impl Session for InfluxSession {
 
     async fn sample_statement(&self, schema: &str, relation: &str, limit: u32) -> String {
         catalog::sample_statement(schema, relation, limit)
+    }
+
+    async fn check_edit(&mut self, statement: &str, columns: &[String]) -> EditCheck {
+        if self.read_only {
+            return EditCheck::ReadOnly {
+                reason: "The connection is read-only.".to_owned(),
+            };
+        }
+        let table = match edit::measurement(statement) {
+            Ok(table) => table,
+            Err(reason) => return EditCheck::ReadOnly { reason },
+        };
+        match self
+            .rows_of(&catalog::columns_query(catalog::USER_SCHEMA, &table))
+            .await
+        {
+            Ok(rows) => {
+                let table_columns: Vec<(String, String)> = rows
+                    .iter()
+                    .map(|row| {
+                        let text =
+                            |index: usize| row.get(index).cloned().flatten().unwrap_or_default();
+                        (text(0), text(1))
+                    })
+                    .collect();
+                edit::check(&table, columns, &table_columns)
+            }
+            Err(error) => EditCheck::ReadOnly {
+                reason: format!(
+                    "The columns of the measurement are not known: {}",
+                    error.message
+                ),
+            },
+        }
+    }
+
+    async fn edit_statements(
+        &mut self,
+        target: &EditTarget,
+        changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        let lines = edit::new_lines(target, changes).map_err(|(_, error)| error)?;
+        // A line without a time gets the time of the commit.
+        Ok(lines
+            .iter()
+            .map(|line| match line.time {
+                Some(time) => format!("{} {time}", line.text),
+                None => line.text.clone(),
+            })
+            .collect())
+    }
+
+    async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
+        let fail = |change: Option<usize>, error: QueryError| EditOutcome::Failed {
+            change: change.and_then(|index| u32::try_from(index).ok()),
+            error,
+            committed: Vec::new(),
+        };
+        if self.read_only {
+            return fail(None, edit::change_error("The connection is read-only."));
+        }
+        let lines = match edit::new_lines(target, changes) {
+            Ok(lines) => lines,
+            Err((index, error)) => return fail(Some(index), error),
+        };
+        // Each row without a time gets a different time. Else two rows of the same
+        // series would be one point.
+        let now = now_nanos();
+        let times: Vec<i64> = lines
+            .iter()
+            .zip(0_i64..)
+            .map(|(line, offset)| line.time.unwrap_or(now + offset))
+            .collect();
+        let body: Vec<String> = lines
+            .iter()
+            .zip(&times)
+            .map(|(line, time)| line.with_time(*time))
+            .collect();
+        match self
+            .limits()
+            .guard(self.client.write_lines(body.join("\n")))
+            .await
+        {
+            Err(error) => return fail(None, error),
+            Ok(Err(WriteError::Connection(detail))) => {
+                return fail(
+                    None,
+                    QueryError {
+                        detail: Some(detail),
+                        ..QueryError::new(
+                            QueryErrorKind::ConnectionLost,
+                            "The write did not reach the server. No row is added.",
+                        )
+                    },
+                );
+            }
+            Ok(Err(WriteError::Refused { status, body })) => {
+                return fail(
+                    edit::refused_line(&body),
+                    QueryError {
+                        detail: Some(format!("HTTP status {status}")),
+                        ..edit::change_error(format!(
+                            "The server refused the new rows. No row is added. {}",
+                            edit::refusal_message(&body)
+                        ))
+                    },
+                );
+            }
+            Ok(Ok(())) => {}
+        }
+        let mut rows = Vec::with_capacity(lines.len());
+        for ((line, time), change) in lines.iter().zip(&times).zip(changes) {
+            let stored = self
+                .rows_of(&edit::read_back_query(target, line, *time))
+                .await
+                .ok()
+                .and_then(|found| {
+                    (found.len() == 1)
+                        .then(|| found.into_iter().next())
+                        .flatten()
+                });
+            let row = stored.unwrap_or_else(|| match change {
+                RowChange::Insert { cells } => edit::row_of_cells(target, cells),
+                _ => Row::new(),
+            });
+            rows.push(Some(row));
+        }
+        EditOutcome::Committed { rows }
     }
 
     async fn read_plan(&mut self, statement: &str, run: bool) -> Result<PlanText, QueryError> {

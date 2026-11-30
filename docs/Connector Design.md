@@ -410,3 +410,13 @@ Minor version 4 adds the operations `CheckEdit`, `EditStatements`, and `ApplyEdi
 - The server checks the relationships of a deleted node only at `COMMIT`. Thus the commit counts the relationships before each `DELETE`, so that the error has the row of the change.
 - The statements for the user have the parameters as literals. They read the current nodes for the types, as the commit does.
 
+### 13.5 InfluxDB 3
+
+- InfluxDB 3 has no UPDATE and no DELETE of single points. The target thus has `can_update` and `can_delete` set to false, and an empty key.
+- The result of `SELECT <columns> FROM <measurement>` in the schema `iox` can get new rows. The check uses the source parser of the core. Each result column must be a column of the measurement. The result needs a field column.
+- The role of a column comes from its Arrow type in `information_schema.columns`: `Dictionary(Int32, Utf8)` is a tag, the `Timestamp` column `time` is the time, and `Int64`, `UInt64`, `Float64`, `Utf8`, and `Boolean` are fields. `detail` has the role of each result column as a JSON list. A column of a different type cannot change.
+- The commit writes all lines in one request to `/api/v3/write_lp` with `precision=nanosecond` and `accept_partial=false`. The request goes through the gRPC channel of the session, as `/ping` does. The server writes all lines or no line. The `line_number` of a refusal gives the failed change.
+- A line without a time gets the time of the commit plus its position in nanoseconds. Thus two new rows of one series stay two points.
+- After the write, the commit reads each new row back by its time and its tags. If the read gives no single row, the row has the texts of the cells.
+- The statements for the user are the lines. A line without a time has no time, as in the line protocol.
+

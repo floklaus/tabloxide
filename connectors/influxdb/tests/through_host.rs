@@ -7,8 +7,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tabloxide_connector_host::{ConnectorProcess, EngineRegistry, MANIFEST_FILE, RemoteAdapter};
 use tabloxide_core::{
-    ColumnKind, ConnectErrorKind, ConnectionProfile, DbAdapter, Engine, Outcome, QueryErrorKind,
-    QueryLanguage, QuerySession, RunLimits, RunTarget, Secret, TlsMode,
+    CellChange, ColumnKind, ConnectErrorKind, ConnectionProfile, DbAdapter, EditCheck, EditOutcome,
+    Engine, Outcome, QueryErrorKind, QueryLanguage, QuerySession, RowChange, RunLimits, RunTarget,
+    Secret, TlsMode,
 };
 use testcontainers_modules::testcontainers::core::{ExecCommand, IntoContainerPort, WaitFor};
 use testcontainers_modules::testcontainers::runners::AsyncRunner;
@@ -720,4 +721,127 @@ async fn the_tls_mode_selects_encryption_and_the_certificate_check() {
     let session = open(&adapter, &with_tls, None).await;
     let report = session.run("SELECT 2", RunTarget::All, LIMITS).await;
     assert_eq!(rows(&report.statements[0].outcome).1, [[text("2")]]);
+}
+
+fn set(column: u32, value: &str) -> CellChange {
+    CellChange {
+        column,
+        value: Some(value.to_owned()),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn new_rows_are_written_in_one_request() {
+    let (_container, profile) = start_server(&["--without-auth"], &[]).await;
+    seed(&profile, 0).await;
+    let adapter = start_connector().await;
+    let session = open(&adapter, &profile, None).await;
+    let statement = "SELECT time, room, temp, co, ok, note FROM home ORDER BY time DESC";
+    let report = session.run(statement, RunTarget::All, LIMITS).await;
+    let (columns, _) = rows(&report.statements[0].outcome);
+    let target = match session.check_edit(statement, &columns).await {
+        EditCheck::Editable { target } => target,
+        EditCheck::ReadOnly { reason } => panic!("{reason}"),
+    };
+    assert!(target.can_insert && !target.can_update && !target.can_delete);
+
+    let changes = vec![
+        RowChange::Insert {
+            cells: vec![set(1, "Hall"), set(2, "19"), set(3, "2"), set(5, "new")],
+        },
+        RowChange::Insert {
+            cells: vec![
+                set(0, "2026-01-02T03:04:05Z"),
+                set(1, "Hall"),
+                set(2, "18.5"),
+                set(4, "false"),
+            ],
+        },
+    ];
+    let shown = session.edit_statements(&target, &changes).await.unwrap();
+    assert_eq!(shown[0], "home,room=Hall temp=19.0,co=2i,note=\"new\"");
+    assert_eq!(
+        shown[1],
+        "home,room=Hall temp=18.5,ok=false 1767323045000000000"
+    );
+    let outcome = session.apply_edits(&target, &changes).await;
+    let EditOutcome::Committed { rows: added } = outcome else {
+        panic!("{outcome:?}");
+    };
+    let second = added[1].as_ref().unwrap();
+    assert!(
+        second[0]
+            .as_deref()
+            .unwrap()
+            .starts_with("2026-01-02T03:04:05"),
+        "{second:?}"
+    );
+    assert_eq!(
+        second[1..5],
+        [text("Hall"), text("18.5"), None, text("false")]
+    );
+    assert_eq!(
+        added[0].as_ref().unwrap()[1..4],
+        [text("Hall"), text("19.0"), text("2")]
+    );
+
+    // A value of a wrong type stops the commit before the write. No row is added.
+    let wrong = vec![
+        RowChange::Insert {
+            cells: vec![set(2, "1")],
+        },
+        RowChange::Insert {
+            cells: vec![set(3, "many")],
+        },
+    ];
+    match session.apply_edits(&target, &wrong).await {
+        EditOutcome::Failed { change, error, .. } => {
+            assert_eq!(change, Some(1));
+            assert!(error.message.contains("co:"), "{error:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let report = session
+        .run(
+            "SELECT count(*) FROM home WHERE room = 'Hall'",
+            RunTarget::All,
+            LIMITS,
+        )
+        .await;
+    assert_eq!(rows(&report.statements[0].outcome).1, [[text("2")]]);
+
+    // The server refuses a value of a different type than the field has. The
+    // position of the line gives the change.
+    let mut stale = target.clone();
+    stale.detail = stale.detail.replace("integer", "string");
+    let refused = vec![
+        RowChange::Insert {
+            cells: vec![set(2, "1")],
+        },
+        RowChange::Insert {
+            cells: vec![set(3, "two")],
+        },
+    ];
+    match session.apply_edits(&stale, &refused).await {
+        EditOutcome::Failed { change, error, .. } => {
+            assert!(error.message.contains("No row is added"), "{error:?}");
+            assert_eq!(change, Some(1), "{error:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let report = session
+        .run(
+            "SELECT count(*) FROM home WHERE room IS NULL",
+            RunTarget::All,
+            LIMITS,
+        )
+        .await;
+    assert_eq!(rows(&report.statements[0].outcome).1, [[text("0")]]);
+
+    let grouped = "SELECT room, avg(temp) FROM home GROUP BY room";
+    let check = session
+        .check_edit(grouped, &["room".to_owned(), "avg(home.temp)".to_owned()])
+        .await;
+    assert!(matches!(check, EditCheck::ReadOnly { .. }));
 }
