@@ -67,6 +67,21 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The connector does not write data, and a connection reads one database.
 - `docs/user/influxdb.md` describes the connection.
 
+### MySQL
+
+- The engine list has the connector **MySQL**. It connects to MySQL 8.0 and newer, and to MariaDB, with a user and a password. The four TLS modes work as for PostgreSQL. A local server can also use its Unix socket file.
+- Tabloxide knows the SQL of MySQL: names in backticks, `#` comments, backslash escapes, routines with a body, and `DELIMITER` lines. The editor and the formatter use the MySQL dialect.
+- A large result comes in pages, and **Cancel** stops a statement with `KILL QUERY`. The warnings of a statement are messages. A binary value shows as `0x…`.
+- The schema view shows the databases, the tables, the views, the columns, the indexes, and the constraints.
+- **Explain** and **Explain and measure** show the plan of MySQL as steps, with the costs, the rows, and the times. A hint marks a full scan of a large table.
+- The grid changes, deletes, and adds the rows of a table with a primary key. A table of InnoDB commits in one transaction.
+- `docs/user/mysql.md` describes the connection.
+
+### SQL dialects
+
+- Tabloxide reads the SQL of MySQL, SQL Server, and Oracle with the rules of each dialect. For example, a PL/SQL block runs up to a line with only `/`, and a T-SQL batch with variables runs up to a line with only `GO`.
+- Tabloxide asks before a PL/SQL block or a T-SQL batch that can change or remove data, because it cannot check each statement in it.
+
 ### Neo4j and the graph view
 
 - The engine list has the connector **Neo4j**. It connects to Neo4j 5 and newer with the Bolt protocol, with a user and a password, and with the four TLS modes.
@@ -99,6 +114,7 @@ The section `Unreleased` collects the changes after the last release. Before you
 - Changes are possible for PostgreSQL and DuckDB, for a statement that reads one table with a primary key. A line above the grid gives the cause when a result cannot change.
 - MongoDB: the grid changes, deletes, and adds the documents of a `find()` result with `_id`. A changed field keeps its type. A replica set and a sharded cluster commit in one transaction. On a single server, the changes run one by one after a confirmation, and the changes before a failure stay.
 - Neo4j: the grid changes, deletes, and adds the nodes of a `MATCH (p:Label) … RETURN p` result. The items of RETURN can also be properties such as `p.name` and `elementId(p)`. A changed property keeps its type. The JSON of a node cell changes its labels and properties. A commit is one transaction. A node with relationships cannot be deleted.
+- MySQL: the grid changes, deletes, and adds the rows of a table with a primary key. A table of InnoDB commits in one transaction. A table without transactions, for example of MyISAM, gets the changes one by one after a confirmation.
 - InfluxDB 3: the grid adds rows to the result of `SELECT … FROM <measurement>`. InfluxDB 3 cannot change or delete points, so the grid cannot do it either. Each value must fit the type of its field. A row without a time gets the time of the commit. A commit writes all new rows or no row.
 
 ### Connections menu

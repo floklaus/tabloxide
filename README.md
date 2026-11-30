@@ -6,7 +6,7 @@ Phase 1 of `docs/Implementation Plan.md` (milestones M0 to M6) is complete in co
 
 ## Functions
 
-- **Database engines:** PostgreSQL servers and DuckDB database files. A connection selects its engine. MongoDB, InfluxDB 3, and Neo4j come as connectors, which are separate programs.
+- **Database engines:** PostgreSQL servers and DuckDB database files. A connection selects its engine. MongoDB, InfluxDB 3, Neo4j, and MySQL come as connectors, which are separate programs.
 - **DuckDB:** A DuckDB connection opens a database file, or a database in memory with the file name `:memory:`. A statement can read the CSV, Parquet, and JSON files of the workspace folder directly, for example `SELECT * FROM 'data.csv'`.
 
 - **Navigation:** The title bar has a menu bar with the menus File, Connections, Git, View, and Help. It also has widgets for the project, the connection of the tab, and the Git branch, and a command palette (`Ctrl+K`). Help › Search or run a command also opens the palette. The tool strip on the left selects the sidebar view: files, connections, schema, Git, history, or assistant sessions. The tool strip on the right shows the assistant.
@@ -20,7 +20,7 @@ Phase 1 of `docs/Implementation Plan.md` (milestones M0 to M6) is complete in co
 - **Plan view:** **Explain** (`Ctrl+E`, a button in the editor bar) shows the plan of the statement at the cursor as a tree. **Explain and measure** (`Ctrl+Shift+E`) runs a statement that reads data, after a confirmation, and shows the measured time of each step. **Original** shows the plan as the database gives it. Each result, a slow query, and each history entry also have an **Explain** link. The plan of each engine comes from its adapter or its connector, also for MongoDB. The view marks the three costliest steps, and each step where the actual rows are 10 times more or fewer than the estimate. Each step has a plain explanation, hints about probable causes of a slow statement, and all fields of the database, each with its explanation.
 - **Formatting and snippets:** **Format** formats the selection or all text in the dialect of the connection. **Save as snippet** saves SQL as a file in `.tabloxide/snippets/` of the workspace. Type the name of a snippet in the editor to insert it. In a snippet file, `${name}` marks a field, and the Tab key moves to the next field.
 - **Results:** Result grid with virtual rows and virtual columns, sort, column resize, column visibility, and copy. Export of a result to a CSV file.
-- **Edit rows:** Change cells, delete rows, and add rows in the grid. This is possible for a PostgreSQL or DuckDB table, a MongoDB collection, and Neo4j nodes. For an InfluxDB 3 measurement, you can only add rows. A commit writes the changes in one transaction if the database has transactions.
+- **Edit rows:** Change cells, delete rows, and add rows in the grid. This is possible for a PostgreSQL, DuckDB, or MySQL table, a MongoDB collection, and Neo4j nodes. For an InfluxDB 3 measurement, you can only add rows. A commit writes the changes in one transaction if the database has transactions.
 - **History:** Query history with a search. The history is in the application data directory, not in the workspace.
 - **Schema:** Schema browser with tables, views, columns, indexes, and constraints.
 - **Git:** Status, stage, unstage, discard, diff, commit, fetch, pull, and push. The application uses the `git` executable of the system.
@@ -51,6 +51,7 @@ To use the Git functions, install Git and make sure that `git` is in the `PATH`.
 - [Backlog for more kinds of databases](docs/Database%20Kinds%20Backlog.md): the work to support relational, graph, time-series, document, and vector databases.
 - [InfluxDB 3](docs/user/influxdb.md): the connection settings, the SQL of InfluxDB, the catalog, and the plans.
 - [Neo4j](docs/user/neo4j.md): the connection settings, Cypher, the graph view, the catalog, and the plans.
+- [MySQL](docs/user/mysql.md): the connection settings, the SQL of MySQL, routines, the catalog, the plans, and the grid.
 - [Troubleshooting](docs/user/troubleshooting.md): known problems and their solutions.
 - [Contribute to Tabloxide](CONTRIBUTING.md): the rules and the checks for a change.
 - [Security policy](SECURITY.md): how to report a vulnerability.
@@ -159,12 +160,13 @@ The integration tests of the PostgreSQL adapter start a PostgreSQL server in Doc
 cargo test -p tabloxide-adapter-postgres -- --ignored
 ```
 
-The connectors have the same kind of tests. They start MongoDB, InfluxDB 3 Core, and Neo4j in Docker:
+The connectors have the same kind of tests. They start MongoDB, InfluxDB 3 Core, Neo4j, and MySQL in Docker:
 
 ```sh
 cargo test -p tabloxide-connector-mongodb -- --ignored
 cargo test -p tabloxide-connector-influxdb -- --ignored
 cargo test -p tabloxide-connector-neo4j -- --ignored
+cargo test -p tabloxide-connector-mysql -- --ignored
 ```
 
 ## Repository layout

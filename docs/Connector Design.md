@@ -420,3 +420,55 @@ Minor version 4 adds the operations `CheckEdit`, `EditStatements`, and `ApplyEdi
 - After the write, the commit reads each new row back by its time and its tags. If the read gives no single row, the row has the texts of the cells.
 - The statements for the user are the lines. A line without a time has no time, as in the line protocol.
 
+## 14. MySQL, the fourth connector
+
+The product owner made these decisions on 2026-11-30: connectors for MySQL, SQL Server, and Oracle, in this sequence, each with grid changes. The MySQL connector uses the driver `mysql_async`. This is backlog item R1.
+
+### 14.1 The SQL dialects in the core
+
+- The splitter, the risk check, and the source parser of the grid know the dialects of MySQL, SQL Server, and Oracle (`sql::Dialect`). The query languages `sql-mysql`, `sql-tsql`, and `sql-oracle` select them. `QueryLanguage::is_sql` is `true` for each of them.
+- MySQL: backticks, `#` comments, `--` only before white space, and backslash escapes in strings. A `DELIMITER` line changes the end of a statement, also directly after a word (`END$$`). A routine body counts `BEGIN … END` and the compound statements `IF`, `LOOP`, `REPEAT`, `WHILE`, and `CASE` at the start of a statement.
+- SQL Server: `[ ]` names. A line with only `GO` (and an optional count) ends a statement. A batch with `DECLARE`, `IF`, `WHILE`, or `BEGIN … END` (not `BEGIN TRANSACTION`), and `CREATE` or `ALTER` of a procedure, a function, or a trigger, runs up to a `GO` line or the end.
+- Oracle: `q'[ ]'` strings. A line with only `/` ends a statement. A PL/SQL block (`DECLARE`, `BEGIN`) and `CREATE` of a PL/SQL unit run up to a `/` line or the end, and keep their last semicolon.
+- A PL/SQL block or a T-SQL batch with a destructive verb gets the risk `unchecked`, because the check does not read each statement in it.
+
+### 14.2 The connection task
+
+- A result of `mysql_async` borrows the connection while the user reads its pages. Thus one task owns the connection, and the session sends it jobs (`worker.rs`). The job of a statement sends the start of the result, and then reads one page for each request of the result stream.
+- The protocol has no cancel message. A cancel and the end of the query timeout open a second connection with the same options and send `KILL QUERY <id>`. The interrupted statement fails with error 1317, and the session maps it to `cancelled` or `timed out`.
+- A result that closes before its end gets `KILL QUERY`, and the job reads the rest of the result.
+
+### 14.3 Connection settings
+
+- Host and port, or a Unix socket file. The database is optional. A user is necessary. The connector has no extra parameters.
+- `prefer_socket` is off, so that the driver does not change to the socket of a local server without the TLS mode of the profile.
+- The TLS modes are those of PostgreSQL. `prefer` tries a plain connection only if the server has no TLS. The mode `verify-full` uses the roots of the system and of Mozilla.
+- `client_found_rows` is on. Thus an UPDATE counts the rows that it finds, also when no value changes. The commit of the grid needs that count.
+- A read-only profile sets `transaction_read_only` in the session. The connector also refuses each statement that does not start with a read word.
+
+### 14.4 Results and catalog
+
+- The text protocol gives each value as text. A binary column (character set 63) shows as `0x…`, and `BIT` as `b'101'`. `JSON` has character set 63 too, but it is text.
+- The warnings of a statement come from `SHOW WARNINGS` and are messages of the statement. The info text, for example "Rows matched: 1  Changed: 0", is a message too.
+- `CALL` with more than one result set shows the first one and a message.
+- The catalog reads `information_schema`. A schema is a database. The databases of the server are system schemas.
+
+### 14.5 Plans
+
+- `EXPLAIN FORMAT=TREE` gives the estimate, and `EXPLAIN ANALYZE` the measurement. Each line is one step. Its indentation gives its level.
+- The cost and the time of MySQL include the child steps. The plan view gets the step without its children. Its cost is the cost minus the costs of the children. Its time is the time of one loop times the loops, minus the times of the children.
+- MariaDB has no tree plan. It gets `EXPLAIN FORMAT=JSON` and `ANALYZE FORMAT=JSON` as text only.
+
+### 14.6 Changes in the grid
+
+- The check uses the source parser of the core with the MySQL dialect. A statement without a database gets `DATABASE()`. A view cannot change. A table of InnoDB, NDB, RocksDB, or TokuDB commits in one transaction. Other engines, for example MyISAM, run the changes one by one.
+- `detail` has the write form of each column (`text`, `hex`, `bits`). It also has the position of the `AUTO_INCREMENT` key column. Geometry, vector, and generated columns cannot change.
+- MySQL has no `RETURNING`. The commit reads each changed row back by its key, in the same transaction. It uses the text protocol, so that the row has the text of the grid. The key values go into session variables first. A new row without its key uses `LAST_INSERT_ID()`.
+- Each statement must find exactly one row. Else the change fails, and the transaction rolls back.
+
+### 14.7 Open points
+
+- **The first release.** The tag `connector-mysql-v0.1.0` builds the packages. The signed index needs the signature of the product owner.
+- **MariaDB.** No test proves MariaDB. Its plans are text only.
+- **Authentication plugins.** The driver knows `caching_sha2_password`, `mysql_native_password`, and `mysql_clear_password`. Kerberos and LDAP are not in the scope.
+

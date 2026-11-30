@@ -83,12 +83,12 @@ Relational engines use the structure that exists. They need F1, F2, F3, F5, F10,
 
 | ID  | Item                                                                                                                                                                              | Priority | Size |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |
-| R1  | **MySQL and MariaDB adapter.** Connect with TLS, run, cancel, page, catalog (databases as schemas), error positions.                                                               | Must     | L    |
+| R1  | **MySQL and MariaDB adapter.** Connect with TLS, run, cancel, page, catalog (databases as schemas), error positions. Built on 2026-11-30 as a connector with `mysql_async` (`Connector Design.md`, section 14). MariaDB is not tested. | Must     | L    |
 | R2  | **SQLite adapter.** A database file, as DuckDB. The workspace crate uses SQLite for the local state already, but the adapter needs its own open and lock rules.                    | Must     | M    |
 | R3  | **Microsoft SQL Server adapter.** Connect with SQL login and TLS, run, cancel, catalog, `GO` as a batch separator in the splitter.                                                 | Should   | L    |
 | R4  | **Servers that speak the PostgreSQL protocol.** Test the PostgreSQL adapter with CockroachDB and YugabyteDB. Handle the catalog queries that such a server does not support.       | Should   | M    |
 | R5  | **Plan read for each engine.** The syntax of `EXPLAIN` is different for each engine. The assistant uses the capability of F13.                                                     | Should   | M    |
-| R6  | **Quoting and dialect rules.** Identifier quotes (`"`, `` ` ``, `[ ]`), string escapes, and comments for each dialect in the lexer.                                                 | Must     | M    |
+| R6  | **Quoting and dialect rules.** Identifier quotes (`"`, `` ` ``, `[ ]`), string escapes, and comments for each dialect in the lexer. Built on 2026-11-30 for MySQL, SQL Server, and Oracle (`Connector Design.md`, section 14.1). | Must     | M    |
 | R7  | **ClickHouse adapter.** A column store for analysis. It has its own protocol and its own SQL dialect.                                                                              | Could    | L    |
 | R8  | **Oracle Database adapter.** The driver needs a client library of Oracle or a pure Rust driver. Examine the licence and the installer size first.                                  | Could    | XL   |
 | R9  | **Windows authentication and cloud authentication** (Kerberos, IAM tokens of cloud providers).                                                                                     | Could    | L    |

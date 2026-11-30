@@ -108,6 +108,16 @@ SELECT temp * 2 AS double_temp FROM home;
 
 InfluxDB writes all new rows of a commit or no new row.
 
+### 1.5 MySQL
+
+The rules are those of PostgreSQL, with these differences:
+
+- Put a name in backticks, not in double quotes.
+- A table of InnoDB commits in one transaction. A table of MyISAM or of a different engine without transactions gets a commit that runs the changes one by one, after a confirmation. The changes before a failure stay.
+- A view cannot change.
+- Enter a binary value as `0x` and hexadecimal digits, for example `0xBEEF`, and a `BIT` value as `b'101'` or a number. Columns of the types geometry and vector, and generated columns, cannot change.
+- A new row without its key gets the `AUTO_INCREMENT` value that MySQL gives it.
+
 ## 2. Change a cell
 
 1. Double-click the cell. You can also select the cell and push **F2** or **Enter**.
