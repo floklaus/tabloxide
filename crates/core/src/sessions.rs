@@ -1,9 +1,7 @@
 //! A session for one query tab. It holds the open result between page requests.
 
 use crate::csv::export_csv;
-use crate::edit::{
-    EditCheck, EditDialect, EditOutcome, EditTarget, RowChange, apply_edits, check_edit,
-};
+use crate::edit::{EditCheck, EditOutcome, EditTarget, RowChange};
 use crate::{
     CancelHandle, PlanText, QueryError, QueryErrorKind, QueryLanguage, RelationDetail,
     RelationInfo, ResultStream, Row, RunLimits, RunTarget, SchemaInfo, ServerInfo, Session,
@@ -310,24 +308,35 @@ impl QuerySession {
 
     /// Finds the table and the primary key of the result of `statement`. The check can
     /// read the catalog, thus it closes the open result.
-    pub async fn check_edit(
-        &self,
-        dialect: EditDialect,
-        statement: &str,
-        result_columns: &[String],
-    ) -> EditCheck {
+    pub async fn check_edit(&self, statement: &str, result_columns: &[String]) -> EditCheck {
         let mut inner = self.inner.lock().await;
-        if crate::sql::table_source(statement).is_ok() {
-            inner.close_open_result().await;
-        }
-        check_edit(inner.session.as_mut(), dialect, statement, result_columns).await
+        inner.close_open_result().await;
+        inner.session.check_edit(statement, result_columns).await
     }
 
-    /// Closes the open result, then commits the changes in one transaction.
+    /// Returns the statements of `changes` for the user. It runs nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a change does not fit the target.
+    pub async fn edit_statements(
+        &self,
+        target: &EditTarget,
+        changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        self.inner
+            .lock()
+            .await
+            .session
+            .edit_statements(target, changes)
+            .await
+    }
+
+    /// Closes the open result, then commits the changes.
     pub async fn apply_edits(&self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
         let mut inner = self.inner.lock().await;
         inner.close_open_result().await;
-        apply_edits(inner.session.as_mut(), target, changes).await
+        inner.session.apply_edits(target, changes).await
     }
 
     /// Closes the open result. The connection closes when the session drops.

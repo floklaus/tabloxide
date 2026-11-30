@@ -4,11 +4,12 @@
 use crate::v1;
 use std::collections::BTreeMap;
 use tabloxide_core::{
-    Capabilities, Column, ColumnInfo, ColumnKind, Completion, ConnectError, ConnectErrorKind,
-    ConnectionId, ConnectionProfile, ConstraintInfo, ConstraintKind, Engine, EngineInfo,
-    Environment, FieldGroup, HintLevel, IndexInfo, Page, Plan, PlanField, PlanHint, PlanStep,
-    PlanText, QueryError, QueryErrorKind, QueryLanguage, RelationDetail, RelationInfo,
-    RelationKind, Row, SchemaInfo, SecretSource, ServerInfo, TlsMode,
+    Capabilities, CellChange, Column, ColumnInfo, ColumnKind, Completion, ConnectError,
+    ConnectErrorKind, ConnectionId, ConnectionProfile, ConstraintInfo, ConstraintKind, EditCheck,
+    EditOutcome, EditTarget, Engine, EngineInfo, Environment, FieldGroup, HintLevel, IndexInfo,
+    Page, Plan, PlanField, PlanHint, PlanStep, PlanText, QueryError, QueryErrorKind, QueryLanguage,
+    RelationDetail, RelationInfo, RelationKind, Row, RowChange, SchemaInfo, SecretSource,
+    ServerInfo, TlsMode,
 };
 
 // ---------- Describe ----------
@@ -28,6 +29,7 @@ pub fn describe_response(info: &EngineInfo, connector_version: &str) -> v1::Desc
             file_database: capabilities.file_database,
             explain_plan: capabilities.explain_plan,
             measured_plan: capabilities.measured_plan,
+            row_edit: capabilities.row_edit,
         }),
         query_language: info.language.name().to_owned(),
         default_port: info.default_port.map(u32::from),
@@ -50,9 +52,11 @@ pub fn engine_info(response: &v1::DescribeResponse) -> EngineInfo {
             unix_socket: capabilities.unix_socket,
             file_database: capabilities.file_database,
             explain_plan: capabilities.explain_plan,
+            // A connector of an earlier minor version has no field for it, and it
+            // reads as `false`.
+            row_edit: capabilities.row_edit,
             // A connector of an earlier minor version has no field for it. Its
             // plans can be measured if it has plans.
-            row_edit: false,
             measured_plan: if response.protocol_minor < 3 {
                 capabilities.explain_plan
             } else {
@@ -599,6 +603,188 @@ pub fn detail_from_wire(detail: &v1::RelationDetail) -> RelationDetail {
     }
 }
 
+// ---------- Changes of rows ----------
+
+#[must_use]
+pub fn edit_target_to_wire(target: &EditTarget) -> v1::EditTarget {
+    v1::EditTarget {
+        schema: target.schema.clone(),
+        table: target.table.clone(),
+        columns: target.columns.clone(),
+        key: target.key.clone(),
+        read_only: target.read_only.clone(),
+        can_update: target.can_update,
+        can_delete: target.can_delete,
+        can_insert: target.can_insert,
+        is_atomic: target.is_atomic,
+        detail: target.detail.clone(),
+    }
+}
+
+#[must_use]
+pub fn edit_target_from_wire(target: v1::EditTarget) -> EditTarget {
+    EditTarget {
+        schema: target.schema,
+        table: target.table,
+        columns: target.columns,
+        key: target.key,
+        read_only: target.read_only,
+        can_update: target.can_update,
+        can_delete: target.can_delete,
+        can_insert: target.can_insert,
+        is_atomic: target.is_atomic,
+        detail: target.detail,
+    }
+}
+
+#[must_use]
+pub fn edit_check_to_wire(check: &EditCheck) -> v1::CheckEditResponse {
+    let result = match check {
+        EditCheck::Editable { target } => {
+            v1::check_edit_response::Result::Target(edit_target_to_wire(target))
+        }
+        EditCheck::ReadOnly { reason } => {
+            v1::check_edit_response::Result::ReadOnlyReason(reason.clone())
+        }
+    };
+    v1::CheckEditResponse {
+        result: Some(result),
+    }
+}
+
+#[must_use]
+pub fn edit_check_from_wire(response: v1::CheckEditResponse) -> EditCheck {
+    match response.result {
+        Some(v1::check_edit_response::Result::Target(target)) => EditCheck::Editable {
+            target: edit_target_from_wire(target),
+        },
+        Some(v1::check_edit_response::Result::ReadOnlyReason(reason)) => {
+            EditCheck::ReadOnly { reason }
+        }
+        None => EditCheck::ReadOnly {
+            reason: "The connector gave no answer for the changes in the grid.".to_owned(),
+        },
+    }
+}
+
+fn cells_to_wire(cells: &[CellChange]) -> Vec<v1::CellChange> {
+    cells
+        .iter()
+        .map(|cell| v1::CellChange {
+            column: cell.column,
+            value: cell.value.clone(),
+        })
+        .collect()
+}
+
+fn cells_from_wire(cells: Vec<v1::CellChange>) -> Vec<CellChange> {
+    cells
+        .into_iter()
+        .map(|cell| CellChange {
+            column: cell.column,
+            value: cell.value,
+        })
+        .collect()
+}
+
+#[must_use]
+pub fn row_changes_to_wire(changes: &[RowChange]) -> Vec<v1::RowChange> {
+    changes
+        .iter()
+        .map(|change| {
+            let change = match change {
+                RowChange::Update { key, cells } => v1::row_change::Change::Update(v1::RowUpdate {
+                    key: key.clone(),
+                    cells: cells_to_wire(cells),
+                }),
+                RowChange::Delete { key } => {
+                    v1::row_change::Change::Delete(v1::RowDelete { key: key.clone() })
+                }
+                RowChange::Insert { cells } => v1::row_change::Change::Insert(v1::RowInsert {
+                    cells: cells_to_wire(cells),
+                }),
+            };
+            v1::RowChange {
+                change: Some(change),
+            }
+        })
+        .collect()
+}
+
+/// Reads the changes of a request. A change without content is an error.
+///
+/// # Errors
+///
+/// Returns an error if a change has no content.
+pub fn row_changes_from_wire(changes: Vec<v1::RowChange>) -> Result<Vec<RowChange>, QueryError> {
+    changes
+        .into_iter()
+        .map(|change| match change.change {
+            Some(v1::row_change::Change::Update(update)) => Ok(RowChange::Update {
+                key: update.key,
+                cells: cells_from_wire(update.cells),
+            }),
+            Some(v1::row_change::Change::Delete(delete)) => {
+                Ok(RowChange::Delete { key: delete.key })
+            }
+            Some(v1::row_change::Change::Insert(insert)) => Ok(RowChange::Insert {
+                cells: cells_from_wire(insert.cells),
+            }),
+            None => Err(QueryError::new(
+                QueryErrorKind::Other,
+                "A change has no content.",
+            )),
+        })
+        .collect()
+}
+
+fn changed_rows_to_wire(rows: Vec<Option<Row>>) -> Vec<v1::ChangedRow> {
+    rows.into_iter()
+        .map(|row| v1::ChangedRow {
+            row: row.map(row_to_wire),
+        })
+        .collect()
+}
+
+fn changed_rows_from_wire(rows: Vec<v1::ChangedRow>) -> Vec<Option<Row>> {
+    rows.into_iter()
+        .map(|row| row.row.map(row_from_wire))
+        .collect()
+}
+
+#[must_use]
+pub fn edit_outcome_to_wire(outcome: EditOutcome) -> v1::ApplyEditsResponse {
+    match outcome {
+        EditOutcome::Committed { rows } => v1::ApplyEditsResponse {
+            rows: changed_rows_to_wire(rows),
+            error: None,
+            failed_change: None,
+        },
+        EditOutcome::Failed {
+            change,
+            error,
+            committed,
+        } => v1::ApplyEditsResponse {
+            rows: changed_rows_to_wire(committed),
+            error: Some(query_error_to_wire(&error)),
+            failed_change: change,
+        },
+    }
+}
+
+#[must_use]
+pub fn edit_outcome_from_wire(response: v1::ApplyEditsResponse) -> EditOutcome {
+    let rows = changed_rows_from_wire(response.rows);
+    match response.error {
+        None => EditOutcome::Committed { rows },
+        Some(error) => EditOutcome::Failed {
+            change: response.failed_change,
+            error: query_error_from_wire(&error),
+            committed: rows,
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -773,5 +959,62 @@ mod tests {
         response.protocol_minor = 2;
 
         assert!(engine_info(&response).capabilities.measured_plan);
+    }
+
+    #[test]
+    fn the_changes_of_rows_go_through_the_wire_unchanged() {
+        let target = EditTarget {
+            schema: "shop".to_owned(),
+            table: "orders".to_owned(),
+            columns: vec!["_id".to_owned(), "total".to_owned()],
+            key: vec![0],
+            read_only: vec![],
+            can_update: true,
+            can_delete: true,
+            can_insert: false,
+            is_atomic: false,
+            detail: "{\"types\":[]}".to_owned(),
+        };
+        let changes = vec![
+            RowChange::Update {
+                key: vec!["1".to_owned()],
+                cells: vec![CellChange {
+                    column: 1,
+                    value: None,
+                }],
+            },
+            RowChange::Delete {
+                key: vec!["2".to_owned()],
+            },
+            RowChange::Insert {
+                cells: vec![CellChange {
+                    column: 1,
+                    value: Some("3.5".to_owned()),
+                }],
+            },
+        ];
+        let check = EditCheck::Editable {
+            target: target.clone(),
+        };
+        let failed = EditOutcome::Failed {
+            change: Some(1),
+            error: QueryError::new(QueryErrorKind::Database, "refused"),
+            committed: vec![Some(vec![Some("1".to_owned()), None])],
+        };
+        let committed = EditOutcome::Committed { rows: vec![None] };
+
+        assert_eq!(edit_check_from_wire(edit_check_to_wire(&check)), check);
+        assert_eq!(
+            row_changes_from_wire(row_changes_to_wire(&changes)).unwrap(),
+            changes
+        );
+        assert_eq!(
+            edit_outcome_from_wire(edit_outcome_to_wire(failed.clone())),
+            failed
+        );
+        assert_eq!(
+            edit_outcome_from_wire(edit_outcome_to_wire(committed.clone())),
+            committed
+        );
     }
 }

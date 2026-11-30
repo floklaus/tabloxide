@@ -26,8 +26,12 @@ const TARGET: EditTarget = {
   table: 'users',
   columns: ['id', 'name'],
   key: [0],
-  dialect: 'postgres',
   read_only: [],
+  can_update: true,
+  can_delete: true,
+  can_insert: true,
+  is_atomic: true,
+  detail: '',
 }
 
 function usersStatement(): StatementReport {
@@ -140,6 +144,7 @@ describe('the changes of a result', () => {
           code: null,
           position: null,
         },
+        committed: [],
       },
     })
 
@@ -231,5 +236,39 @@ describe('the changes of a result', () => {
     const outcome = store.getState().statements[1].outcome
     expect(outcome.type === 'rows' && outcome.total_rows).toBe(4)
     expect(editSessionOf(store.getState(), 1).pending.inserted).toEqual([])
+  })
+
+  test('a commit without a transaction that stops keeps its done changes', async () => {
+    resultEditCheck.mockResolvedValue({
+      status: 'ok',
+      data: { type: 'editable', target: { ...TARGET, is_atomic: false } },
+    })
+    await checkEdit(store, 1)
+    editCell(store, 1, 0, 1, 'Anne')
+    editCell(store, 1, 2, 1, 'Cyd')
+    resultEditApply.mockResolvedValue({
+      status: 'ok',
+      data: {
+        type: 'failed',
+        change: 1,
+        error: {
+          kind: 'database',
+          message: 'refused',
+          detail: null,
+          hint: null,
+          code: null,
+          position: null,
+        },
+        committed: [['1', 'Anne']],
+      },
+    })
+
+    await commitEdits(store, 1)
+
+    expect(rows()[0]).toEqual(['1', 'Anne'])
+    const session = editSessionOf(store.getState(), 1)
+    expect(session.kept).toBe(1)
+    expect(session.pending.cells).toEqual({ 2: { 1: 'Cyd' } })
+    expect(session.errorRow).toBe(2)
   })
 })

@@ -5,11 +5,9 @@ mod common;
 use common::{PASSWORD, start_server};
 use tabloxide_adapter_postgres::PostgresAdapter;
 use tabloxide_core::{
-    CellChange, ConnectionProfile, DbAdapter, EditCheck, EditDialect, EditOutcome, EditTarget,
-    Outcome, QueryLanguage, QuerySession, Row, RowChange, RunLimits, RunTarget, Secret,
+    CellChange, ConnectionProfile, DbAdapter, EditCheck, EditOutcome, EditTarget, Outcome,
+    QueryLanguage, QuerySession, Row, RowChange, RunLimits, RunTarget, Secret,
 };
-
-const DIALECT: EditDialect = EditDialect::Postgres;
 
 const LIMITS: RunLimits = RunLimits {
     page_rows: 100,
@@ -64,7 +62,7 @@ async fn rows(session: &QuerySession, sql: &str) -> (Vec<String>, Vec<Row>) {
 
 async fn target(session: &QuerySession, sql: &str) -> EditTarget {
     let (columns, _) = rows(session, sql).await;
-    match session.check_edit(DIALECT, sql, &columns).await {
+    match session.check_edit(sql, &columns).await {
         EditCheck::Editable { target } => target,
         EditCheck::ReadOnly { reason } => panic!("{reason}"),
     }
@@ -178,7 +176,7 @@ async fn row_changes_on_postgresql() {
     }];
     let outcome = session.apply_edits(&line, &delete).await;
     assert!(
-        matches!(&outcome, EditOutcome::Failed { change: None, error } if error.message.contains("open transaction")),
+        matches!(&outcome, EditOutcome::Failed { change: None, error, .. } if error.message.contains("open transaction")),
         "{outcome:?}"
     );
     let (_, qty) = rows(&session, "SELECT qty FROM line WHERE line = 1").await;
@@ -274,7 +272,7 @@ async fn row_changes_are_safe_on_postgresql() {
     }];
     let outcome = session.apply_edits(&item, &delete).await;
     assert!(
-        matches!(&outcome, EditOutcome::Failed { change: None, error } if error.message.contains("open transaction")),
+        matches!(&outcome, EditOutcome::Failed { change: None, error, .. } if error.message.contains("open transaction")),
         "{outcome:?}"
     );
     run_ok(&session, "COMMIT").await;
@@ -293,7 +291,6 @@ async fn row_changes_are_safe_on_postgresql() {
     .await;
     let check = session
         .check_edit(
-            DIALECT,
             "SELECT * FROM line",
             &["order_id".to_owned(), "line".to_owned(), "qty".to_owned()],
         )

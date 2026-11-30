@@ -14,8 +14,9 @@ use tabloxide_connector_protocol::v1::{
 };
 use tabloxide_core::{
     CancelHandle, Column, Completion, ConnectError, ConnectErrorKind, ConnectionProfile, DbAdapter,
-    EngineInfo, Page, PlanText, QueryError, QueryErrorKind, RelationDetail, RelationInfo,
-    ResultStream, Row, SchemaInfo, Secret, ServerInfo, Session,
+    EditCheck, EditOutcome, EditTarget, EngineInfo, Page, PlanText, QueryError, QueryErrorKind,
+    RelationDetail, RelationInfo, ResultStream, Row, RowChange, SchemaInfo, Secret, ServerInfo,
+    Session,
 };
 use tonic::{Code, Status, Streaming};
 
@@ -343,6 +344,75 @@ impl Session for RemoteSession {
         };
         response_error(response.error.as_ref())?;
         Ok(convert::plan_text_from_wire(response))
+    }
+
+    async fn check_edit(&mut self, statement: &str, columns: &[String]) -> EditCheck {
+        let request = v1::CheckEditRequest {
+            session_id: self.id,
+            statement: statement.to_owned(),
+            columns: columns.to_vec(),
+        };
+        match self.client.check_edit(request).await {
+            Ok(response) => convert::edit_check_from_wire(response.into_inner()),
+            // A connector of minor version 3 or earlier has no changes in the grid.
+            Err(status) if status.code() == Code::Unimplemented => EditCheck::ReadOnly {
+                reason: OLD_CONNECTOR.to_owned(),
+            },
+            Err(status) => EditCheck::ReadOnly {
+                reason: lost(&status).message,
+            },
+        }
+    }
+
+    async fn edit_statements(
+        &mut self,
+        target: &EditTarget,
+        changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        let response = self
+            .client
+            .edit_statements(self.edit_request(target, changes))
+            .await
+            .map_err(|status| edit_status(&status))?
+            .into_inner();
+        response_error(response.error.as_ref())?;
+        Ok(response.statements)
+    }
+
+    async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
+        match self
+            .client
+            .apply_edits(self.edit_request(target, changes))
+            .await
+        {
+            Ok(response) => convert::edit_outcome_from_wire(response.into_inner()),
+            Err(status) => EditOutcome::Failed {
+                change: None,
+                error: edit_status(&status),
+                committed: Vec::new(),
+            },
+        }
+    }
+}
+
+const OLD_CONNECTOR: &str =
+    "This version of the connector cannot change rows in the grid. Update the connector.";
+
+fn edit_status(status: &Status) -> QueryError {
+    if status.code() == Code::Unimplemented {
+        QueryError::new(QueryErrorKind::Other, OLD_CONNECTOR)
+    } else {
+        lost(status)
+    }
+}
+
+impl RemoteSession {
+    fn edit_request(&self, target: &EditTarget, changes: &[RowChange]) -> v1::EditRequest {
+        v1::EditRequest {
+            session_id: self.id,
+            target: Some(convert::edit_target_to_wire(target)),
+            changes: convert::row_changes_to_wire(changes),
+        }
     }
 }
 

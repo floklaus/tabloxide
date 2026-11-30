@@ -4,6 +4,7 @@ import type { QueryState, QueryStore } from '../../query/queryStore'
 import {
   NO_EDITS,
   addRow,
+  afterPartialCommit,
   committedRows,
   removeNewRows,
   setCell,
@@ -29,6 +30,11 @@ export type EditSession = {
   done: string | null
   /** `true` after the user tried to change a result that cannot change. */
   isRefused: boolean
+  /**
+   * The number of changes that stay in the database after a failed commit without
+   * a transaction. 0 after a failed commit in a transaction.
+   */
+  kept: number
 }
 
 export const NO_EDIT_SESSION: EditSession = {
@@ -39,6 +45,7 @@ export const NO_EDIT_SESSION: EditSession = {
   errorRow: null,
   done: null,
   isRefused: false,
+  kept: 0,
 }
 
 export function editSessionOf(state: QueryState, index: number): EditSession {
@@ -231,9 +238,11 @@ export async function editStatements(
   store: QueryStore,
   index: number,
 ): Promise<string[]> {
+  const { session } = store.getState()
   const pending = pendingChanges(store, index)
-  if (!pending || pending.changes.length === 0) return []
+  if (!session || !pending || pending.changes.length === 0) return []
   const result = await commands.resultEditStatements(
+    session.id,
     pending.target,
     pending.changes,
   )
@@ -283,9 +292,28 @@ export async function commitEdits(store: QueryStore, index: number) {
     if (outcome.type === 'failed') {
       const row =
         outcome.change == null ? null : pending.rowOfChange[outcome.change]
+      if (outcome.committed.length === 0) {
+        update(store, index, () => ({
+          error: outcome.error.message,
+          errorRow: row ?? null,
+          kept: 0,
+        }))
+        return
+      }
+      // Without a transaction, the changes before the failure stay.
+      const after = keepPartialCommit(
+        store,
+        index,
+        pending.rowOfChange,
+        outcome.committed,
+      )
       update(store, index, () => ({
         error: outcome.error.message,
-        errorRow: row ?? null,
+        errorRow:
+          row === undefined || row === null || after === null
+            ? null
+            : after(row),
+        kept: outcome.committed.length,
       }))
       return
     }
@@ -326,4 +354,43 @@ function replaceRows(
     }
   })
   store.setState({ statements })
+}
+
+/**
+ * Shows the changes that a stopped commit kept, and keeps the others pending.
+ * Returns the new row number of each row number of the changes.
+ */
+function keepPartialCommit(
+  store: QueryStore,
+  index: number,
+  rowOfChange: number[],
+  returned: ((string | null)[] | null)[],
+): ((row: number) => number) | null {
+  const state = store.getState()
+  const session = editSessionOf(state, index)
+  const statement = state.statements[index]
+  if (statement?.outcome.type !== 'rows') return null
+  const after = afterPartialCommit(
+    session.pending,
+    statement.outcome.rows,
+    rowOfChange,
+    returned,
+  )
+  const added = after.rows.length - statement.outcome.rows.length
+  const total = statement.outcome.total_rows
+  const statements = state.statements.map((item, i) =>
+    i === index && item.outcome.type === 'rows'
+      ? {
+          ...item,
+          outcome: {
+            ...item.outcome,
+            rows: after.rows,
+            total_rows: total === null ? null : total + added,
+          },
+        }
+      : item,
+  )
+  store.setState({ statements })
+  update(store, index, () => ({ pending: after.edits }))
+  return after.rowAfter
 }

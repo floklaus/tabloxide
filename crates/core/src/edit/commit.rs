@@ -189,7 +189,12 @@ async fn roll_back(session: &mut dyn Session) {
 }
 
 fn failed(change: Option<u32>, error: QueryError) -> EditOutcome {
-    EditOutcome::Failed { change, error }
+    // A transaction keeps no change of a failed commit.
+    EditOutcome::Failed {
+        change,
+        error,
+        committed: Vec::new(),
+    }
 }
 
 /// Starts the transaction of the commit. It refuses to start in an open transaction.
@@ -209,14 +214,15 @@ async fn begin(session: &mut dyn Session, dialect: EditDialect) -> Result<(), Qu
 /// else the transaction rolls back and no change is committed.
 pub async fn apply_edits(
     session: &mut dyn Session,
+    dialect: EditDialect,
     target: &EditTarget,
     changes: &[RowChange],
 ) -> EditOutcome {
-    let statements = match edit_statements(target, changes) {
+    let statements = match edit_statements(dialect, target, changes) {
         Ok(statements) => statements,
         Err(error) => return failed(None, error),
     };
-    if let Err(error) = begin(session, target.dialect).await {
+    if let Err(error) = begin(session, dialect).await {
         return failed(None, error);
     }
     let mut rows: Vec<Option<Row>> = Vec::with_capacity(statements.len());
@@ -253,12 +259,16 @@ mod tests {
 
     fn target() -> EditTarget {
         EditTarget {
-            dialect: EditDialect::Postgres,
             schema: "public".to_owned(),
             table: "users".to_owned(),
             columns: vec!["id".to_owned(), "name".to_owned()],
             key: vec![0],
             read_only: Vec::new(),
+            can_update: true,
+            can_delete: true,
+            can_insert: true,
+            is_atomic: true,
+            detail: String::new(),
         }
     }
 
@@ -295,7 +305,7 @@ mod tests {
             },
         ];
 
-        let outcome = apply_edits(&mut session, &target(), &changes).await;
+        let outcome = apply_edits(&mut session, EditDialect::Postgres, &target(), &changes).await;
 
         assert_eq!(
             outcome,
@@ -319,9 +329,15 @@ mod tests {
             Scripted::Command(0),
         ]);
 
-        let outcome = apply_edits(&mut session, &target(), &[update("1"), update("2")]).await;
+        let outcome = apply_edits(
+            &mut session,
+            EditDialect::Postgres,
+            &target(),
+            &[update("1"), update("2")],
+        )
+        .await;
 
-        let EditOutcome::Failed { change, error } = outcome else {
+        let EditOutcome::Failed { change, error, .. } = outcome else {
             panic!("the commit must fail");
         };
         assert_eq!(change, Some(1));
@@ -347,7 +363,13 @@ mod tests {
             Scripted::Command(0),
         ]);
 
-        let outcome = apply_edits(&mut session, &target(), &[update("1")]).await;
+        let outcome = apply_edits(
+            &mut session,
+            EditDialect::Postgres,
+            &target(),
+            &[update("1")],
+        )
+        .await;
 
         assert!(
             matches!(
@@ -369,11 +391,18 @@ mod tests {
     async fn an_open_transaction_stops_the_commit_before_begin() {
         let (mut session, probe) = ScriptedSession::new([Scripted::Rows(1)]);
 
-        let outcome = apply_edits(&mut session, &target(), &[update("1")]).await;
+        let outcome = apply_edits(
+            &mut session,
+            EditDialect::Postgres,
+            &target(),
+            &[update("1")],
+        )
+        .await;
 
         let EditOutcome::Failed {
             change: None,
             error,
+            ..
         } = outcome
         else {
             panic!("the commit must stop");
@@ -392,7 +421,13 @@ mod tests {
         let (session, probe) = ScriptedSession::new([NO_TRANSACTION, Scripted::Command(0)]);
         let mut session = session.with_messages(&["there is already a transaction in progress"]);
 
-        let outcome = apply_edits(&mut session, &target(), &[update("1")]).await;
+        let outcome = apply_edits(
+            &mut session,
+            EditDialect::Postgres,
+            &target(),
+            &[update("1")],
+        )
+        .await;
 
         assert!(
             matches!(outcome, EditOutcome::Failed { change: None, .. }),

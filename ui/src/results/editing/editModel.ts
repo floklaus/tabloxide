@@ -233,3 +233,49 @@ export function committedRows(
   })
   return [...kept, ...added]
 }
+
+/**
+ * The rows and the pending changes after a commit that stopped at a failure, in an
+ * engine without a transaction. The first `returned.length` changes stay in the
+ * database. The grid shows them as committed, and the other changes stay pending.
+ * `rowAfter` gives the new row number of a row number of the changes.
+ */
+export function afterPartialCommit(
+  edits: PendingEdits,
+  rows: readonly Row[],
+  rowOfChange: readonly number[],
+  returned: readonly (Row | null)[],
+): { rows: Row[]; edits: PendingEdits; rowAfter: (row: number) => number } {
+  const done = rowOfChange.slice(0, returned.length)
+  const nextRows = committedRows(rows, done, returned)
+  const removed = done.filter(
+    (row, index) => row < rows.length && returned[index] === null,
+  )
+  const doneNew = done
+    .filter((row) => row >= rows.length)
+    .map((row) => row - rows.length)
+  const keptNew = edits.inserted
+    .map((_, index) => index)
+    .filter((index) => !doneNew.includes(index))
+  const rowAfter = (row: number) => {
+    if (row >= rows.length) {
+      return nextRows.length + keptNew.indexOf(row - rows.length)
+    }
+    return row - removed.filter((gone) => gone < row).length
+  }
+  const cells = Object.fromEntries(
+    Object.entries(edits.cells)
+      .map(([row, values]) => [Number(row), values] as const)
+      .filter(([row]) => !done.includes(row))
+      .map(([row, values]) => [rowAfter(row), values]),
+  )
+  return {
+    rows: nextRows,
+    edits: {
+      cells,
+      deleted: edits.deleted.filter((row) => !done.includes(row)).map(rowAfter),
+      inserted: keptNew.map((index) => edits.inserted[index]),
+    },
+    rowAfter,
+  }
+}

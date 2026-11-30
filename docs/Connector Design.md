@@ -10,6 +10,8 @@ Status on 2026-11-28: the product owner decided that the InfluxDB connector supp
 
 Status on 2026-11-28, later: the product owner asked for a Neo4j connector with the graph view in the same round. Section 12 gives its design.
 
+Status on 2026-11-29: the product owner asked for changes of rows in the grid for MongoDB, Neo4j, and InfluxDB 3. Section 13 gives the design.
+
 ## 1. Why connectors
 
 Each database engine needs a driver. A driver in the Tabloxide program makes the installer larger and the build longer for all users, also for the users who do not use that engine. DuckDB, for example, is a C++ library that the build compiles from source.
@@ -74,6 +76,8 @@ The operations are the methods of the `DbAdapter` and `Session` traits of `crate
 | `Cancel`                                 | Cancels the active statement of a session.                                                        |
 | `ListSchemas`, `ListRelations`, `DescribeRelation` | The catalog. A later version replaces these with the catalog tree of backlog item F9.   |
 | `SampleStatement`                        | The statement that reads the first rows of a table, with the quotes of the engine.                |
+| `ReadPlan`                               | The execution plan of one statement. Since minor version 2.                                       |
+| `CheckEdit`, `EditStatements`, `ApplyEdits` | The changes of rows in the grid: the check of a result, the statements for the user, and the commit. Since minor version 4. |
 
 ### Rules
 
@@ -365,4 +369,26 @@ The graph view (backlog item G5) draws the nodes and the relationships of a resu
 - **Explicit transactions.** A script cannot have one transaction over more than one statement.
 - **Time zones.** A named time zone needs a time zone database in the connector.
 - **The review of 2026-11-28.** An independent review found three serious defects and seven of medium severity. All are corrected. Open from it: the graph view does not offer itself for a column of the type `LIST` or `ANY`, for example `RETURN nodes(p)`.
+
+## 13. Changes of rows in the grid
+
+### 13.1 The interface
+
+The `Session` trait has three operations for the changes of rows. PostgreSQL and DuckDB use the SQL code of `crates/core/src/edit/`. A connector has its own code behind the same operations.
+
+| Operation | Function |
+| --- | --- |
+| `check_edit` | Tells if the grid can change the rows of a result. The answer is a target or a cause. |
+| `edit_statements` | Writes the statements of the changes in the language of the engine. It runs nothing. |
+| `apply_edits` | Commits the changes. Each change must change exactly one row. |
+
+The target tells the UI what the result allows:
+
+- `can_update`, `can_delete`, and `can_insert`. For example, InfluxDB 3 allows only new rows.
+- `is_atomic`: `true` if the commit is one transaction. Without a transaction, the changes run one by one and stop at the first failure. The answer then has the rows of the changes that stay, and the UI shows them as committed. A commit without a transaction always asks the user first.
+- `detail`: data of the connector for its own commit. The UI sends it back and does not read it.
+
+### 13.2 Protocol
+
+Minor version 4 adds the operations `CheckEdit`, `EditStatements`, and `ApplyEdits`, and the capability `row_edit`. A connector of an earlier minor version answers with the status UNIMPLEMENTED. Tabloxide then tells the user to update the connector.
 

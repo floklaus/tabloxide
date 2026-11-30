@@ -3,6 +3,7 @@ import type { EditTarget } from '../../bindings'
 import {
   NO_EDITS,
   addRow,
+  afterPartialCommit,
   newCellValue,
   removeNewRows,
   setNewCell,
@@ -23,8 +24,12 @@ const TARGET: EditTarget = {
   table: 'users',
   columns: ['id', 'name', 'note'],
   key: [0],
-  dialect: 'postgres',
   read_only: [],
+  can_update: true,
+  can_delete: true,
+  can_insert: true,
+  is_atomic: true,
+  detail: '',
 }
 
 const ROWS = [
@@ -161,5 +166,30 @@ describe('the pending edits of a result', () => {
       ['3', 'Cy', 'y'],
       ['4', 'Dee', null],
     ])
+  })
+
+  test('a commit that stopped keeps its done changes and moves the rest', () => {
+    // Changes: update row 2, delete row 0, insert new row 0, insert new row 1.
+    let edits = setCell(NO_EDITS, 2, 1, 'Cyd', 'Cy')
+    edits = setDeleted(edits, [0], true)
+    edits = setNewCell(addRow(addRow(edits)), 1, 1, 'Eve')
+    const { rowOfChange } = toChanges(edits, ROWS, TARGET)
+    expect(rowOfChange).toEqual([2, 0, 3, 4])
+
+    // The update and the delete stay. The first insert failed.
+    const after = afterPartialCommit(edits, ROWS, rowOfChange, [
+      ['3', 'Cyd', 'y'],
+      null,
+    ])
+
+    expect(after.rows).toEqual([
+      ['2', 'Bob', 'x'],
+      ['3', 'Cyd', 'y'],
+    ])
+    expect(after.edits.cells).toEqual({})
+    expect(after.edits.deleted).toEqual([])
+    expect(after.edits.inserted).toEqual([{}, { 1: 'Eve' }])
+    expect(after.rowAfter(3)).toBe(2)
+    expect(after.rowAfter(4)).toBe(3)
   })
 })

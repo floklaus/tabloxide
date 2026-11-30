@@ -36,7 +36,12 @@ function useConnection() {
   )
 }
 
-type Review = { statements: string[]; isConfirm: boolean }
+type Review = {
+  statements: string[]
+  isConfirm: boolean
+  /** `false` if the changes run one by one, without a transaction. */
+  isAtomic: boolean
+}
 
 /** The statements of a commit. With `isConfirm`, the dialog also commits. */
 function ReviewDialog(props: {
@@ -55,10 +60,17 @@ function ReviewDialog(props: {
       onClose={onClose}
       isWide
     >
-      {review.isConfirm && (
+      {review.isConfirm && review.isAtomic && (
         <p className={isProduction ? 'message message--error' : 'message'}>
           The changes go to <strong>{connectionName}</strong> in one
           transaction.
+        </p>
+      )}
+      {review.isConfirm && !review.isAtomic && (
+        <p className="message message--error">
+          <strong>{connectionName}</strong> has no transaction for these
+          changes. They run one by one and stop at the first failure. The
+          changes before a failure stay in the database.
         </p>
       )}
       <pre className="edit-review__sql">{review.statements.join(';\n')};</pre>
@@ -98,23 +110,30 @@ export function EditBar({ index }: { index: number }) {
   const hasChanges = hasEdits(session.pending)
   const store = activeQueryStore()
 
+  const check = session.check
+  const target =
+    check !== null && check !== 'checking' && check.type === 'editable'
+      ? check.target
+      : null
+  const isAtomic = target?.is_atomic ?? true
   const openReview = async (isConfirm: boolean) => {
     try {
       setReviewError(null)
-      setReview({ statements: await editStatements(store, index), isConfirm })
+      const statements = await editStatements(store, index)
+      setReview({ statements, isConfirm, isAtomic })
     } catch (error) {
       setReviewError(toMessage(error))
     }
   }
   const commit = () => {
     const rule = connection ? guardrails[connection.environment] : 'always'
+    // A commit without a transaction always asks: a failure can keep a part.
     const needsConfirm =
-      rule === 'always' || (rule === 'risky' && deletedRows > 0)
+      !isAtomic || rule === 'always' || (rule === 'risky' && deletedRows > 0)
     if (needsConfirm) void openReview(true)
     else void commitEdits(store, index)
   }
 
-  const check = session.check
   const refusal =
     session.isRefused &&
     check !== null &&
@@ -134,7 +153,10 @@ export function EditBar({ index }: { index: number }) {
       )}
       {error && (
         <p className="message message--error" role="alert">
-          The commit failed. No change is committed. {error}
+          {session.kept > 0
+            ? `The commit stopped at a failure. The first ${session.kept === 1 ? 'change stays' : `${session.kept} changes stay`} in the database. The other changes are not committed. `
+            : 'The commit failed. No change is committed. '}
+          {error}
           {session.errorRow !== null &&
             ' The red mark at the row number shows the row.'}
         </p>

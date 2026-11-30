@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 use tabloxide_core::{
-    CancelHandle, Column, Page, PlanText, QueryError, QueryErrorKind, RelationDetail, RelationInfo,
-    ResultStream, SchemaInfo, ServerInfo, Session, read_explain_json,
+    CancelHandle, Column, EditCheck, EditDialect, EditOutcome, EditTarget, Page, PlanText,
+    QueryError, QueryErrorKind, RelationDetail, RelationInfo, ResultStream, RowChange, SchemaInfo,
+    ServerInfo, Session, read_explain_json,
 };
 use tokio::sync::oneshot;
 
@@ -116,6 +117,22 @@ impl Session for DuckSession {
 
     async fn sample_statement(&self, schema: &str, relation: &str, limit: u32) -> String {
         crate::catalog::sample_statement(schema, relation, limit)
+    }
+
+    async fn check_edit(&mut self, statement: &str, columns: &[String]) -> EditCheck {
+        tabloxide_core::check_edit(self, EditDialect::Duckdb, statement, columns).await
+    }
+
+    async fn edit_statements(
+        &mut self,
+        target: &EditTarget,
+        changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        tabloxide_core::edit_statements(EditDialect::Duckdb, target, changes)
+    }
+
+    async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {
+        tabloxide_core::apply_edits(self, EditDialect::Duckdb, target, changes).await
     }
 
     async fn read_plan(&mut self, statement: &str, run: bool) -> Result<PlanText, QueryError> {

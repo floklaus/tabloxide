@@ -1,8 +1,9 @@
 //! The database interface that the other parts of the application use.
 
 use crate::{
-    Column, ConnectError, ConnectionProfile, Engine, Page, PlanText, QueryError, QueryErrorKind,
-    QueryLanguage, RelationDetail, RelationInfo, SchemaInfo, Secret, ServerInfo,
+    Column, ConnectError, ConnectionProfile, EditCheck, EditOutcome, EditTarget, Engine, Page,
+    PlanText, QueryError, QueryErrorKind, QueryLanguage, RelationDetail, RelationInfo, RowChange,
+    SchemaInfo, Secret, ServerInfo,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -67,6 +68,8 @@ pub trait DbAdapter: Send + Sync {
     ) -> Result<Box<dyn Session>, ConnectError>;
 }
 
+const NO_EDITS: &str = "The engine of this connection cannot change rows in the grid.";
+
 /// One connection to a database.
 #[async_trait]
 pub trait Session: Send {
@@ -109,6 +112,35 @@ pub trait Session: Send {
             QueryErrorKind::Other,
             "The engine of this connection gives no execution plan.",
         ))
+    }
+
+    /// Tells if the grid can change the rows of the result of `statement`, and how.
+    /// `columns` are the names of the result columns. An engine without changes in
+    /// the grid keeps this default.
+    async fn check_edit(&mut self, _statement: &str, _columns: &[String]) -> EditCheck {
+        EditCheck::ReadOnly {
+            reason: NO_EDITS.to_owned(),
+        }
+    }
+
+    /// Returns the statements of `changes` in the language of the engine, for the
+    /// user. It runs nothing.
+    async fn edit_statements(
+        &mut self,
+        _target: &EditTarget,
+        _changes: &[RowChange],
+    ) -> Result<Vec<String>, QueryError> {
+        Err(QueryError::new(QueryErrorKind::Other, NO_EDITS))
+    }
+
+    /// Commits `changes`. Each change must change exactly one row. In a commit that
+    /// is one transaction, a failure keeps no change.
+    async fn apply_edits(&mut self, _target: &EditTarget, _changes: &[RowChange]) -> EditOutcome {
+        EditOutcome::Failed {
+            change: None,
+            error: QueryError::new(QueryErrorKind::Other, NO_EDITS),
+            committed: Vec::new(),
+        }
     }
 }
 

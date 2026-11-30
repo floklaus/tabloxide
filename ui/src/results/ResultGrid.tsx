@@ -14,6 +14,8 @@ import { graphCellText } from '../views/graph/graphModel'
 import { CellEditor, type EditMove } from './editing/CellEditor'
 import { cellValue, isRowDeleted, newCellValue } from './editing/editModel'
 import {
+  canDeleteRows,
+  canEditCell,
   cellMenuItems,
   isCellPending,
   isNewRow,
@@ -276,8 +278,7 @@ export function ResultGrid(props: Props) {
     }
   }
   const startEdit = async (cell: CellPosition) => {
-    if (!editing || isRowDeleted(editing.edits, cell.row)) return
-    if (editing.isColumnReadOnly(cell.column)) return
+    if (!editing || !canEditCell(editing, cell.row, cell.column)) return
     if (!(await editing.begin())) return
     setSelected(cell)
     setEditingCell(cell)
@@ -473,17 +474,19 @@ export function ResultGrid(props: Props) {
         </button>
         {editing && editing.isEditable !== false && (
           <>
+            {editing.allows.insert && (
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => void addRow()}
+              >
+                Add a row
+              </button>
+            )}
             <button
               type="button"
               className="button button--small"
-              onClick={() => void addRow()}
-            >
-              Add a row
-            </button>
-            <button
-              type="button"
-              className="button button--small"
-              disabled={actionRows().length === 0}
+              disabled={!canDeleteRows(editing, actionRows())}
               onClick={() => deleteRows(actionRows())}
             >
               {deleteLabel(editing, actionRows())}

@@ -52,6 +52,7 @@ function EditableGrid(props: {
   canEdit: boolean
   spy: Partial<GridEditing>
   readOnly?: number[]
+  allows?: GridEditing['allows']
 }) {
   const [edits, setEdits] = useState(NO_EDITS)
   const count = rows.length
@@ -60,6 +61,7 @@ function EditableGrid(props: {
     resultRows: count,
     errorRow: null,
     isEditable: props.canEdit,
+    allows: props.allows ?? { update: true, delete: true, insert: true },
     isColumnReadOnly: (column) => props.readOnly?.includes(column) ?? false,
     begin: async () => props.canEdit,
     setCell: (row, column, value) => {
@@ -106,9 +108,20 @@ function EditableGrid(props: {
   )
 }
 
-function renderGrid(canEdit = true, readOnly: number[] = []) {
+function renderGrid(
+  canEdit = true,
+  readOnly: number[] = [],
+  allows?: GridEditing['allows'],
+) {
   const spy = { setCell: vi.fn(), setDeleted: vi.fn() }
-  render(<EditableGrid canEdit={canEdit} spy={spy} readOnly={readOnly} />)
+  render(
+    <EditableGrid
+      canEdit={canEdit}
+      spy={spy}
+      readOnly={readOnly}
+      allows={allows}
+    />,
+  )
   return { user: userEvent.setup(), spy }
 }
 
@@ -257,6 +270,25 @@ describe('new rows', () => {
     await user.keyboard('{Delete}')
     expect(spy.setDeleted).toHaveBeenLastCalledWith([3], true)
     expect(screen.getAllByRole('row')).toHaveLength(4)
+  })
+})
+
+describe('a result that allows only new rows', () => {
+  test('its cells do not change and its rows do not leave, but new rows come', async () => {
+    const { user, spy } = renderGrid(true, [], {
+      update: false,
+      delete: false,
+      insert: true,
+    })
+
+    await user.dblClick(cell(0, 1))
+    await user.keyboard('{Delete}')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(spy.setDeleted).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Add a row' }))
+    await user.dblClick(cell(3, 1))
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
   })
 })
 

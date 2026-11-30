@@ -54,6 +54,19 @@ service Connector {
   // data. A connector without plans answers with the status UNIMPLEMENTED.
   // Since minor version 2.
   rpc ReadPlan(ReadPlanRequest) returns (ReadPlanResponse);
+
+  // Tells if the grid can change the rows of the result of a statement, and how.
+  // Since minor version 4. A connector without changes in the grid answers with
+  // the status UNIMPLEMENTED, or with a reason.
+  rpc CheckEdit(CheckEditRequest) returns (CheckEditResponse);
+
+  // Returns the statements of changes in the language of the engine, for the
+  // user. It runs nothing. Since minor version 4.
+  rpc EditStatements(EditRequest) returns (EditStatementsResponse);
+
+  // Commits changes of rows. Each change must change exactly one row. Since minor
+  // version 4.
+  rpc ApplyEdits(EditRequest) returns (ApplyEditsResponse);
 }
 
 message Empty {}
@@ -96,6 +109,9 @@ message Capabilities {
   // Since minor version 3. For a connector of an earlier minor version, Tabloxide
   // uses the value of `explain_plan`.
   bool measured_plan = 5;
+  // The grid can change rows (`CheckEdit`, `EditStatements`, `ApplyEdits`).
+  // Since minor version 4.
+  bool row_edit = 6;
 }
 
 // ---------- Connection ----------
@@ -484,4 +500,97 @@ message PlanHint {
   string title = 3;
   // What to do.
   string text = 4;
+}
+
+// ---------- Changes of rows (since minor version 4) ----------
+
+message CheckEditRequest {
+  uint64 session_id = 1;
+  string statement = 2;
+  // The names of the result columns.
+  repeated string columns = 3;
+}
+
+// The table of an editable result, as the connector made it in `CheckEdit`.
+// Tabloxide sends it back without a change with each change of the rows.
+message EditTarget {
+  string schema = 1;
+  string table = 2;
+  // The name of the column of the engine for each result column.
+  repeated string columns = 3;
+  // The positions of the result columns that identify a row.
+  repeated uint32 key = 4;
+  // The positions of the result columns that cannot change.
+  repeated uint32 read_only = 5;
+  bool can_update = 6;
+  bool can_delete = 7;
+  bool can_insert = 8;
+  // `true` if a commit is one transaction.
+  bool is_atomic = 9;
+  // Data of the connector for its own commit. Tabloxide does not read it.
+  string detail = 10;
+}
+
+message CheckEditResponse {
+  oneof result {
+    EditTarget target = 1;
+    // The cause, for the user, that the rows cannot change.
+    string read_only_reason = 2;
+  }
+}
+
+message CellChange {
+  uint32 column = 1;
+  // No value is NULL.
+  optional string value = 2;
+}
+
+message RowUpdate {
+  // The values of the key columns before the change.
+  repeated string key = 1;
+  repeated CellChange cells = 2;
+}
+
+message RowDelete {
+  repeated string key = 1;
+}
+
+message RowInsert {
+  // Only the cells that the user set. The other columns get their defaults.
+  repeated CellChange cells = 1;
+}
+
+message RowChange {
+  oneof change {
+    RowUpdate update = 1;
+    RowDelete delete = 2;
+    RowInsert insert = 3;
+  }
+}
+
+message EditRequest {
+  uint64 session_id = 1;
+  EditTarget target = 2;
+  repeated RowChange changes = 3;
+}
+
+message EditStatementsResponse {
+  repeated string statements = 1;
+  optional QueryError error = 2;
+}
+
+// The row after one change. No row for a delete.
+message ChangedRow {
+  optional Row row = 1;
+}
+
+message ApplyEditsResponse {
+  // On success: one entry for each change. On a failure: the changes before the
+  // failed change that stay in the database (empty in a transaction).
+  repeated ChangedRow rows = 1;
+  // The failure. No value: the commit is complete.
+  optional QueryError error = 2;
+  // The position of the change that failed. No value: the failure is not of one
+  // change, for example the start of the transaction.
+  optional uint32 failed_change = 3;
 }

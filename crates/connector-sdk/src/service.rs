@@ -373,4 +373,78 @@ impl Connector for ConnectorService {
             .await;
         Ok(Response::new(convert::read_plan_response(result)))
     }
+
+    async fn check_edit(
+        &self,
+        request: Request<v1::CheckEditRequest>,
+    ) -> Result<Response<v1::CheckEditResponse>, Status> {
+        let request = request.into_inner();
+        let slot = self.slot(request.session_id)?;
+        let check = slot
+            .session
+            .lock()
+            .await
+            .check_edit(&request.statement, &request.columns)
+            .await;
+        Ok(Response::new(convert::edit_check_to_wire(&check)))
+    }
+
+    async fn edit_statements(
+        &self,
+        request: Request<v1::EditRequest>,
+    ) -> Result<Response<v1::EditStatementsResponse>, Status> {
+        let (session_id, target, changes) = edit_request(request.into_inner())?;
+        let slot = self.slot(session_id)?;
+        let result = slot
+            .session
+            .lock()
+            .await
+            .edit_statements(&target, &changes)
+            .await;
+        Ok(Response::new(match result {
+            Ok(statements) => v1::EditStatementsResponse {
+                statements,
+                error: None,
+            },
+            Err(error) => v1::EditStatementsResponse {
+                statements: Vec::new(),
+                error: Some(convert::query_error_to_wire(&error)),
+            },
+        }))
+    }
+
+    async fn apply_edits(
+        &self,
+        request: Request<v1::EditRequest>,
+    ) -> Result<Response<v1::ApplyEditsResponse>, Status> {
+        let (session_id, target, changes) = edit_request(request.into_inner())?;
+        let slot = self.slot(session_id)?;
+        let outcome = slot
+            .session
+            .lock()
+            .await
+            .apply_edits(&target, &changes)
+            .await;
+        Ok(Response::new(convert::edit_outcome_to_wire(outcome)))
+    }
+}
+
+/// Reads the session, the target, and the changes of an edit request.
+fn edit_request(
+    request: v1::EditRequest,
+) -> Result<
+    (
+        u64,
+        tabloxide_core::EditTarget,
+        Vec<tabloxide_core::RowChange>,
+    ),
+    Status,
+> {
+    let target = request
+        .target
+        .map(convert::edit_target_from_wire)
+        .ok_or_else(|| Status::invalid_argument("The request has no target."))?;
+    let changes = convert::row_changes_from_wire(request.changes)
+        .map_err(|error| Status::invalid_argument(error.message))?;
+    Ok((request.session_id, target, changes))
 }

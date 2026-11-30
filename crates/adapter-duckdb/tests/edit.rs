@@ -5,11 +5,9 @@ mod common;
 use common::{connect, profile};
 use tabloxide_adapter_duckdb::DuckDbAdapter;
 use tabloxide_core::{
-    CellChange, EditCheck, EditDialect, EditOutcome, EditTarget, MEMORY_DATABASE, Outcome,
-    QueryLanguage, QuerySession, Row, RowChange, RunLimits, RunTarget,
+    CellChange, EditCheck, EditOutcome, EditTarget, MEMORY_DATABASE, Outcome, QueryLanguage,
+    QuerySession, Row, RowChange, RunLimits, RunTarget,
 };
-
-const DIALECT: EditDialect = EditDialect::Duckdb;
 
 const LIMITS: RunLimits = RunLimits {
     page_rows: 100,
@@ -57,7 +55,7 @@ async fn rows(session: &QuerySession, sql: &str) -> (Vec<String>, Vec<Row>) {
 
 async fn target(session: &QuerySession, sql: &str) -> EditTarget {
     let (columns, _) = rows(session, sql).await;
-    match session.check_edit(DIALECT, sql, &columns).await {
+    match session.check_edit(sql, &columns).await {
         EditCheck::Editable { target } => target,
         EditCheck::ReadOnly { reason } => panic!("{reason}"),
     }
@@ -91,7 +89,7 @@ async fn a_table_without_a_key_is_read_only() {
         .await;
 
     let check = session
-        .check_edit(DIALECT, "SELECT * FROM plain", &["a".to_owned()])
+        .check_edit("SELECT * FROM plain", &["a".to_owned()])
         .await;
 
     assert!(
@@ -271,7 +269,7 @@ async fn an_open_transaction_stops_the_commit_and_stays_usable() {
         .await;
 
     assert!(
-        matches!(&outcome, EditOutcome::Failed { change: None, error } if error.message.contains("open transaction")),
+        matches!(&outcome, EditOutcome::Failed { change: None, error, .. } if error.message.contains("open transaction")),
         "{outcome:?}"
     );
     // The transaction of the user is not aborted. Its COMMIT keeps its change.
@@ -292,7 +290,7 @@ async fn a_temporary_table_with_the_name_of_a_table_is_read_only() {
     .await;
 
     let check = session
-        .check_edit(DIALECT, "SELECT * FROM item", &["id".to_owned()])
+        .check_edit("SELECT * FROM item", &["id".to_owned()])
         .await;
 
     assert!(

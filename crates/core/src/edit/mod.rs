@@ -7,10 +7,10 @@ mod statements;
 pub use commit::{apply_edits, check_edit};
 pub use statements::{edit_statements, target_for};
 
-use crate::{Engine, QueryError, Row};
+use crate::{QueryError, Row};
 use serde::{Deserialize, Serialize};
 
-/// The SQL rules of an engine that can change rows in the grid.
+/// The SQL rules of a built-in engine that can change rows in the grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "kebab-case")]
@@ -19,24 +19,13 @@ pub enum EditDialect {
     Duckdb,
 }
 
-impl EditDialect {
-    /// The dialect of `engine`, or `None` if the grid cannot change its rows.
-    #[must_use]
-    pub fn for_engine(engine: &Engine) -> Option<Self> {
-        match engine.as_str() {
-            Engine::POSTGRES => Some(Self::Postgres),
-            Engine::DUCKDB => Some(Self::Duckdb),
-            _ => None,
-        }
-    }
-}
-
 /// The table of an editable result and the position of its key in the result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct EditTarget {
-    pub dialect: EditDialect,
-    /// The schema and the table as the database stores their names.
+    /// The schema and the table as the database stores their names. For an
+    /// engine without tables, the names of its containers, for example the
+    /// database and the collection of MongoDB.
     pub schema: String,
     pub table: String,
     /// The name of the table column of each result column, in the sequence of the result.
@@ -46,6 +35,16 @@ pub struct EditTarget {
     /// The positions of the result columns that cannot change, because their text
     /// in the grid does not give the same value back.
     pub read_only: Vec<u32>,
+    /// What the grid can do with the rows of the result.
+    pub can_update: bool,
+    pub can_delete: bool,
+    pub can_insert: bool,
+    /// `true` if a commit is one transaction. Else the changes run one by one and
+    /// stop at the first failure, and the changes before it stay.
+    pub is_atomic: bool,
+    /// Data of the engine for its own commit, for example the label of a Neo4j
+    /// node. The UI does not read it.
+    pub detail: String,
 }
 
 /// Tells if the grid can change the rows of a result.
@@ -107,10 +106,14 @@ pub enum EditOutcome {
     /// update and each insert, in the sequence of the result columns, and `null`
     /// for each delete.
     Committed { rows: Vec<Option<Row>> },
-    /// No change is committed. `change` is the position of the change that failed,
-    /// or `null` if the transaction failed.
+    /// The commit failed. `change` is the position of the change that failed, or
+    /// `null` if the transaction failed. In a commit that is not one transaction,
+    /// `committed` has the rows of the changes before `change`, as `rows` of
+    /// `Committed` has them. These changes stay in the database. In a transaction,
+    /// `committed` is empty.
     Failed {
         change: Option<u32>,
         error: QueryError,
+        committed: Vec<Option<Row>>,
     },
 }

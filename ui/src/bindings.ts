@@ -120,16 +120,19 @@ export const commands = {
 	 */
 	resultExportCsv: (sessionId: number, statement: string, path: string, options?: InvokeOptions) => typedError<ExportResult_Serialize, CommandError>(__TAURI_INVOKE("result_export_csv", { sessionId, statement, path }, options)),
 	/**
-	 *  Tells if the grid can change the rows of the result of `statement`. `columns`
-	 *  are the names of the result columns. The check can read the catalog, and then
-	 *  it closes the open result of the session.
+	 *  Tells if the grid can change the rows of the result of `statement`, and how.
+	 *  `columns` are the names of the result columns. The check can read the catalog,
+	 *  and then it closes the open result of the session.
 	 */
 	resultEditCheck: (sessionId: number, statement: string, columns: string[], options?: InvokeOptions) => typedError<EditCheck, CommandError>(__TAURI_INVOKE("result_edit_check", { sessionId, statement, columns }, options)),
-	/**  Returns the statements that a commit of `changes` runs. This command does not run them. */
-	resultEditStatements: (target: EditTarget, changes: RowChange_Deserialize[], options?: InvokeOptions) => typedError<string[], CommandError>(__TAURI_INVOKE("result_edit_statements", { target, changes }, options)),
 	/**
-	 *  Commits `changes` in one transaction. Each change must change exactly one row,
-	 *  else no change is committed. The commit closes the open result of the session.
+	 *  Returns the statements that a commit of `changes` runs, in the language of the
+	 *  engine. This command does not run them.
+	 */
+	resultEditStatements: (sessionId: number, target: EditTarget, changes: RowChange_Deserialize[], options?: InvokeOptions) => typedError<string[], CommandError>(__TAURI_INVOKE("result_edit_statements", { sessionId, target, changes }, options)),
+	/**
+	 *  Commits `changes`. Each change must change exactly one row. The commit closes
+	 *  the open result of the session.
 	 */
 	resultEditApply: (sessionId: number, target: EditTarget, changes: RowChange_Deserialize[], options?: InvokeOptions) => typedError<EditOutcome_Serialize, CommandError>(__TAURI_INVOKE("result_edit_apply", { sessionId, target, changes }, options)),
 	/**  Lists the schemas of the database of a session. */
@@ -1057,9 +1060,6 @@ export type EditCheck = { type: "editable"; target: EditTarget } |
 /**  The rows cannot change. `reason` is the cause for the user. */
 { type: "read-only"; reason: string };
 
-/**  The SQL rules of an engine that can change rows in the grid. */
-export type EditDialect = "postgres" | "duckdb";
-
 /**  The result of a commit. */
 export type EditOutcome = EditOutcome_Serialize | EditOutcome_Deserialize;
 
@@ -1072,10 +1072,13 @@ export type EditOutcome_Deserialize =
  */
 { type: "committed"; rows: ((string | null)[] | null)[] } | 
 /**
- *  No change is committed. `change` is the position of the change that failed,
- *  or `null` if the transaction failed.
+ *  The commit failed. `change` is the position of the change that failed, or
+ *  `null` if the transaction failed. In a commit that is not one transaction,
+ *  `committed` has the rows of the changes before `change`, as `rows` of
+ *  `Committed` has them. These changes stay in the database. In a transaction,
+ *  `committed` is empty.
  */
-{ type: "failed"; change?: number | null; error: QueryError_Deserialize };
+{ type: "failed"; change?: number | null; error: QueryError_Deserialize; committed: ((string | null)[] | null)[] };
 
 /**  The result of a commit. */
 export type EditOutcome_Serialize = 
@@ -1086,15 +1089,21 @@ export type EditOutcome_Serialize =
  */
 { type: "committed"; rows: ((string | null)[] | null)[] } | 
 /**
- *  No change is committed. `change` is the position of the change that failed,
- *  or `null` if the transaction failed.
+ *  The commit failed. `change` is the position of the change that failed, or
+ *  `null` if the transaction failed. In a commit that is not one transaction,
+ *  `committed` has the rows of the changes before `change`, as `rows` of
+ *  `Committed` has them. These changes stay in the database. In a transaction,
+ *  `committed` is empty.
  */
-{ type: "failed"; change: number | null; error: QueryError_Serialize };
+{ type: "failed"; change: number | null; error: QueryError_Serialize; committed: ((string | null)[] | null)[] };
 
 /**  The table of an editable result and the position of its key in the result. */
 export type EditTarget = {
-	dialect: EditDialect,
-	/**  The schema and the table as the database stores their names. */
+	/**
+	 *  The schema and the table as the database stores their names. For an
+	 *  engine without tables, the names of its containers, for example the
+	 *  database and the collection of MongoDB.
+	 */
 	schema: string,
 	table: string,
 	/**  The name of the table column of each result column, in the sequence of the result. */
@@ -1106,6 +1115,20 @@ export type EditTarget = {
 	 *  in the grid does not give the same value back.
 	 */
 	read_only: number[],
+	/**  What the grid can do with the rows of the result. */
+	can_update: boolean,
+	can_delete: boolean,
+	can_insert: boolean,
+	/**
+	 *  `true` if a commit is one transaction. Else the changes run one by one and
+	 *  stop at the first failure, and the changes before it stay.
+	 */
+	is_atomic: boolean,
+	/**
+	 *  Data of the engine for its own commit, for example the label of a Neo4j
+	 *  node. The UI does not read it.
+	 */
+	detail: string,
 };
 
 export type EditorPreferences = EditorPreferences_Serialize | EditorPreferences_Deserialize;

@@ -21,12 +21,16 @@ export function editCheck(statement: string, columns: string[]): EditCheck {
   return {
     type: 'editable',
     target: {
-      dialect: 'postgres',
       schema: 'public',
       table: 'orders',
       columns,
       key: [0],
       read_only: [],
+      can_update: true,
+      can_delete: true,
+      can_insert: true,
+      is_atomic: true,
+      detail: '',
     },
   }
 }

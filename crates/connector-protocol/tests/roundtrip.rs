@@ -57,6 +57,7 @@ impl Connector for FakeConnector {
                 file_database: true,
                 explain_plan: false,
                 measured_plan: false,
+                row_edit: false,
             }),
             query_language: "sql".to_owned(),
             default_port: None,
@@ -151,6 +152,27 @@ impl Connector for FakeConnector {
         &self,
         _request: Request<ReadPlanRequest>,
     ) -> Result<Response<ReadPlanResponse>, Status> {
+        not_in_this_test()
+    }
+
+    async fn check_edit(
+        &self,
+        _request: Request<tabloxide_connector_protocol::v1::CheckEditRequest>,
+    ) -> Result<Response<tabloxide_connector_protocol::v1::CheckEditResponse>, Status> {
+        not_in_this_test()
+    }
+
+    async fn edit_statements(
+        &self,
+        _request: Request<tabloxide_connector_protocol::v1::EditRequest>,
+    ) -> Result<Response<tabloxide_connector_protocol::v1::EditStatementsResponse>, Status> {
+        not_in_this_test()
+    }
+
+    async fn apply_edits(
+        &self,
+        _request: Request<tabloxide_connector_protocol::v1::EditRequest>,
+    ) -> Result<Response<tabloxide_connector_protocol::v1::ApplyEditsResponse>, Status> {
         not_in_this_test()
     }
 }

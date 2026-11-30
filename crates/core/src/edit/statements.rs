@@ -112,12 +112,16 @@ pub fn target_for(
     }
     EditCheck::Editable {
         target: EditTarget {
-            dialect,
             schema: schema.to_owned(),
             table: table.to_owned(),
             columns,
             key,
             read_only,
+            can_update: true,
+            can_delete: true,
+            can_insert: true,
+            is_atomic: true,
+            detail: String::new(),
         },
     }
 }
@@ -134,7 +138,11 @@ fn column_name(target: &EditTarget, position: u32) -> Result<&str, QueryError> {
         .ok_or_else(|| invalid("A change names a column that is not in the result."))
 }
 
-fn key_condition(target: &EditTarget, key: &[String]) -> Result<String, QueryError> {
+fn key_condition(
+    dialect: EditDialect,
+    target: &EditTarget,
+    key: &[String],
+) -> Result<String, QueryError> {
     if target.key.is_empty() || key.len() != target.key.len() {
         return Err(invalid(
             "A change does not have the values of the primary key.",
@@ -148,7 +156,7 @@ fn key_condition(target: &EditTarget, key: &[String]) -> Result<String, QueryErr
             Ok(format!(
                 "{} = {}",
                 quote_name(column_name(target, position)?),
-                target.dialect.literal(Some(value))
+                dialect.literal(Some(value))
             ))
         })
         .collect::<Result<Vec<_>, QueryError>>()?;
@@ -157,6 +165,7 @@ fn key_condition(target: &EditTarget, key: &[String]) -> Result<String, QueryErr
 
 /// The quoted column name and the literal of each cell.
 fn cell_parts(
+    dialect: EditDialect,
     target: &EditTarget,
     cells: &[super::CellChange],
 ) -> Result<Vec<(String, String)>, QueryError> {
@@ -169,7 +178,7 @@ fn cell_parts(
         if parts.iter().any(|(known, _)| *known == name) {
             return Err(invalid("A change names a column two times."));
         }
-        parts.push((name, target.dialect.literal(cell.value.as_deref())));
+        parts.push((name, dialect.literal(cell.value.as_deref())));
     }
     Ok(parts)
 }
@@ -181,6 +190,7 @@ fn returning(target: &EditTarget) -> String {
 }
 
 fn update_statement(
+    dialect: EditDialect,
     target: &EditTarget,
     table: &str,
     key: &[String],
@@ -189,25 +199,26 @@ fn update_statement(
     if cells.is_empty() {
         return Err(invalid("An update has no cell."));
     }
-    let set: Vec<String> = cell_parts(target, cells)?
+    let set: Vec<String> = cell_parts(dialect, target, cells)?
         .into_iter()
         .map(|(name, value)| format!("{name} = {value}"))
         .collect();
     Ok(format!(
         "UPDATE {table} SET {} WHERE {} RETURNING {}",
         set.join(", "),
-        key_condition(target, key)?,
+        key_condition(dialect, target, key)?,
         returning(target)
     ))
 }
 
 /// A new row. Without cells, each column gets its default value.
 fn insert_statement(
+    dialect: EditDialect,
     target: &EditTarget,
     table: &str,
     cells: &[super::CellChange],
 ) -> Result<String, QueryError> {
-    let parts = cell_parts(target, cells)?;
+    let parts = cell_parts(dialect, target, cells)?;
     if parts.is_empty() {
         return Ok(format!(
             "INSERT INTO {table} DEFAULT VALUES RETURNING {}",
@@ -230,6 +241,7 @@ fn insert_statement(
 /// Returns an error if a change does not fit the target, for example if it names
 /// a column that is not in the result.
 pub fn edit_statements(
+    dialect: EditDialect,
     target: &EditTarget,
     changes: &[RowChange],
 ) -> Result<Vec<String>, QueryError> {
@@ -241,12 +253,14 @@ pub fn edit_statements(
     changes
         .iter()
         .map(|change| match change {
-            RowChange::Update { key, cells } => update_statement(target, &table, key, cells),
+            RowChange::Update { key, cells } => {
+                update_statement(dialect, target, &table, key, cells)
+            }
             RowChange::Delete { key } => Ok(format!(
                 "DELETE FROM {table} WHERE {}",
-                key_condition(target, key)?
+                key_condition(dialect, target, key)?
             )),
-            RowChange::Insert { cells } => insert_statement(target, &table, cells),
+            RowChange::Insert { cells } => insert_statement(dialect, target, &table, cells),
         })
         .collect()
 }
@@ -278,14 +292,18 @@ mod tests {
         names.iter().map(|&name| name.to_owned()).collect()
     }
 
-    pub(crate) fn target(dialect: EditDialect) -> EditTarget {
+    pub(crate) fn target(_dialect: EditDialect) -> EditTarget {
         EditTarget {
-            dialect,
             schema: "public".to_owned(),
             table: "users".to_owned(),
             columns: names(&["id", "name", "note"]),
             key: vec![0],
             read_only: Vec::new(),
+            can_update: true,
+            can_delete: true,
+            can_insert: true,
+            is_atomic: true,
+            detail: String::new(),
         }
     }
 
@@ -320,12 +338,16 @@ mod tests {
             result,
             EditCheck::Editable {
                 target: EditTarget {
-                    dialect: EditDialect::Postgres,
                     schema: "public".to_owned(),
                     table: "users".to_owned(),
                     columns: names(&["Name", "id"]),
                     key: vec![1],
                     read_only: Vec::new(),
+                    can_update: true,
+                    can_delete: true,
+                    can_insert: true,
+                    is_atomic: true,
+                    detail: String::new(),
                 }
             }
         );
@@ -391,7 +413,7 @@ mod tests {
                 value: None,
             }],
         };
-        assert!(edit_statements(&target, &[change]).is_err());
+        assert!(edit_statements(EditDialect::Duckdb, &target, &[change]).is_err());
         assert!(
             reason(&key_result).contains("cannot write"),
             "{key_result:?}"
@@ -423,7 +445,7 @@ mod tests {
             ..target(EditDialect::Duckdb)
         };
 
-        let statements = edit_statements(&odd, &changes).unwrap();
+        let statements = edit_statements(EditDialect::Duckdb, &odd, &changes).unwrap();
 
         assert_eq!(
             statements,
@@ -460,8 +482,12 @@ mod tests {
         };
         let defaults = RowChange::Insert { cells: vec![] };
 
-        let statements =
-            edit_statements(&target(EditDialect::Postgres), &[with_cells, defaults]).unwrap();
+        let statements = edit_statements(
+            EditDialect::Postgres,
+            &target(EditDialect::Postgres),
+            &[with_cells, defaults],
+        )
+        .unwrap();
 
         assert_eq!(
             statements,
@@ -497,8 +523,15 @@ mod tests {
             }],
         };
 
-        assert!(edit_statements(&target(EditDialect::Postgres), &[doubled]).is_err());
-        assert!(edit_statements(&lossy, &[blob]).is_err());
+        assert!(
+            edit_statements(
+                EditDialect::Postgres,
+                &target(EditDialect::Postgres),
+                &[doubled]
+            )
+            .is_err()
+        );
+        assert!(edit_statements(EditDialect::Duckdb, &lossy, &[blob]).is_err());
     }
 
     #[test]
@@ -517,7 +550,14 @@ mod tests {
         };
 
         for change in [wrong_key, wrong_column, no_cell] {
-            assert!(edit_statements(&target(EditDialect::Postgres), &[change]).is_err());
+            assert!(
+                edit_statements(
+                    EditDialect::Postgres,
+                    &target(EditDialect::Postgres),
+                    &[change]
+                )
+                .is_err()
+            );
         }
     }
 }

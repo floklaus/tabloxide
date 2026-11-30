@@ -49,11 +49,20 @@ export function useGridEditing(index: number): GridEditing | undefined {
     const { check } = session
     const isEditable =
       check === null || check === 'checking' ? null : check.type === 'editable'
+    const target =
+      check !== null && check !== 'checking' && check.type === 'editable'
+        ? check.target
+        : null
     return {
       edits: session.pending,
       resultRows,
       errorRow: session.errorRow,
       isEditable,
+      allows: {
+        update: target?.can_update ?? true,
+        delete: target?.can_delete ?? true,
+        insert: target?.can_insert ?? true,
+      },
       isColumnReadOnly: (column) =>
         check !== null &&
         check !== 'checking' &&
@@ -63,8 +72,17 @@ export function useGridEditing(index: number): GridEditing | undefined {
       setCell: (row, column, value) =>
         editCell(store, index, row, column, value),
       undoCell: (row, column) => undoCellEdit(store, index, row, column),
-      addRow: async () =>
-        (await beginEdit(store, index)) ? addNewRow(store, index) : null,
+      addRow: async () => {
+        if (!(await beginEdit(store, index))) return null
+        // The check is complete now. A result without inserts adds no row.
+        const done = editSessionOf(store.getState(), index).check
+        const canInsert =
+          done !== null &&
+          done !== 'checking' &&
+          done.type === 'editable' &&
+          done.target.can_insert
+        return canInsert ? addNewRow(store, index) : null
+      },
       setDeleted: (rows, isDeleted) =>
         markDeleted(store, index, rows, isDeleted),
     }
