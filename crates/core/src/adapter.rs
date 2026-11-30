@@ -124,7 +124,8 @@ pub trait Session: Send {
     }
 
     /// Returns the statements of `changes` in the language of the engine, for the
-    /// user. It runs nothing.
+    /// user. It runs nothing. Each statement is complete text with its end mark, if
+    /// the language has one. The review shows one statement after the other.
     async fn edit_statements(
         &mut self,
         _target: &EditTarget,

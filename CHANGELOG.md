@@ -93,7 +93,7 @@ The section `Unreleased` collects the changes after the last release. Before you
 - You can change cells and delete rows in the result grid. Double-click a cell, or push F2 or Enter, to change it. **Set to NULL** in the menu of a cell sets NULL.
 - Click the row numbers to select rows, then push Delete to mark them for a delete. Ctrl and Shift add rows to the selection.
 - **Add a row**, or the Insert key, adds a new row at the end of the grid. A cell that you do not change gets the default value of its column. After the commit, the grid shows the row as the database stored it, for example with its new key.
-- The changes stay in the grid until you select **Commit**. **Discard** cancels them, and **Show SQL** shows the statements of the commit.
+- The changes stay in the grid until you select **Commit**. **Discard** cancels them, and **Show statements** shows the statements of the commit in the language of the database.
 - A commit writes all changes in one transaction. Each statement must change exactly one row, else the transaction rolls back and no change is committed. A red mark shows the row of the change that failed.
 - The confirmation rule of the environment applies to a commit. With "Before a destructive statement", Tabloxide asks before a commit that deletes rows.
 - Changes are possible for PostgreSQL and DuckDB, for a statement that reads one table with a primary key. A line above the grid gives the cause when a result cannot change.

@@ -826,6 +826,12 @@ async fn nodes_change_in_the_grid_in_one_transaction() {
         "{shown:?}"
     );
     assert!(shown[1].starts_with("CREATE (v:`Person`)"), "{shown:?}");
+    assert!(
+        shown
+            .iter()
+            .all(|text| text.ends_with(';') && !text.ends_with(";;")),
+        "{shown:?}"
+    );
     let outcome = session.apply_edits(&target, &changes).await;
     let EditOutcome::Committed { rows: changed } = outcome else {
         panic!("{outcome:?}");

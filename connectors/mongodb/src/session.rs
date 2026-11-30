@@ -328,7 +328,11 @@ impl Session for MongoSession {
         target: &EditTarget,
         changes: &[RowChange],
     ) -> Result<Vec<String>, QueryError> {
-        Ok(edit::statements(target, changes))
+        // The review shows each statement with its end mark.
+        Ok(edit::statements(target, changes)
+            .into_iter()
+            .map(|text| text + ";")
+            .collect())
     }
 
     async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {

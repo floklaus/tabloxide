@@ -663,7 +663,8 @@ impl Session for Neo4jSession {
                         .and_then(|id| current.get(&id)),
                     _ => None,
                 };
-                edit::plan(target, change, node).map(|planned| planned.display())
+                // The review shows each statement with its end mark.
+                edit::plan(target, change, node).map(|planned| planned.display() + ";")
             })
             .collect()
     }

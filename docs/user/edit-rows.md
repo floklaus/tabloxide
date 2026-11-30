@@ -144,7 +144,7 @@ The changes stay in the grid until you commit them. A bar above the grid shows t
 | --- | --- |
 | Commit | Writes all changes to the database in one transaction. |
 | Discard | Cancels all changes in the grid. The database does not change. |
-| Show SQL | Shows the statements of the commit. It does not run them. |
+| Show statements | Shows the statements of the commit in the language of the database, for example SQL or Cypher. It does not run them. |
 
 The confirmation rule of the environment applies to a commit:
 
@@ -180,4 +180,4 @@ Each statement of a commit must change exactly one row. If a statement fails, or
 - In DuckDB, a column of the type BLOB, MAP, or UNION cannot change. The grid shows these values in a form that DuckDB does not read back.
 - While a commit runs, you cannot change cells or run statements in the tab.
 - In Neo4j, a property of the type point or byte array cannot change. A relationship cannot change in the grid.
-- In InfluxDB 3, you can only add rows. **Show SQL** shows the new points in the line protocol of InfluxDB.
+- In InfluxDB 3, you can only add rows. **Show statements** shows the new points in the line protocol of InfluxDB, one line for each point.

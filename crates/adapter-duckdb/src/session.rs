@@ -128,7 +128,9 @@ impl Session for DuckSession {
         target: &EditTarget,
         changes: &[RowChange],
     ) -> Result<Vec<String>, QueryError> {
+        // The review shows each statement with its end mark.
         tabloxide_core::edit_statements(EditDialect::Duckdb, target, changes)
+            .map(|statements| statements.into_iter().map(|text| text + ";").collect())
     }
 
     async fn apply_edits(&mut self, target: &EditTarget, changes: &[RowChange]) -> EditOutcome {

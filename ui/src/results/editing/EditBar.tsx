@@ -73,7 +73,7 @@ function ReviewDialog(props: {
           changes before a failure stay in the database.
         </p>
       )}
-      <pre className="edit-review__sql">{review.statements.join(';\n')};</pre>
+      <pre className="edit-review__sql">{review.statements.join('\n')}</pre>
       <div className="modal__actions">
         <button type="button" className="button" onClick={onClose}>
           {review.isConfirm ? 'Cancel' : 'Close'}
@@ -175,7 +175,7 @@ export function EditBar({ index }: { index: number }) {
             className="link-button"
             onClick={() => void openReview(false)}
           >
-            Show SQL
+            Show statements
           </button>
           <button
             type="button"
