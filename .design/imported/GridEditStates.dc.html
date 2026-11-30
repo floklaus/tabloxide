@@ -25,7 +25,8 @@ a{color:#2563eb}a:hover{color:#1d4ed8}
 <p style="margin: 0; padding: 8px 12px; border: 1px solid #f3c2c2; border-radius: 8px; background: #fdf1f1; color: #1b1f27">The changes go to <strong>Shop production</strong> in one transaction.</p>
 <pre style="margin: 0; padding: 10px; border: 1px solid #e1e4ea; border-radius: 6px; background: #f4f5f7; font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap">UPDATE "public"."orders" SET "customer" = E'Tobias Wendt-Meyer' WHERE "id" = E'100486' RETURNING "id", "customer", "ordered_at", "total";
 DELETE FROM "public"."orders" WHERE "id" = E'100493';
-DELETE FROM "public"."orders" WHERE "id" = E'100507';</pre>
+DELETE FROM "public"."orders" WHERE "id" = E'100507';
+INSERT INTO "public"."orders" ("customer", "total") VALUES (E'Nora Quist', E'120.50') RETURNING "id", "customer", "ordered_at", "total";</pre>
 <div style="display: flex; justify-content: flex-end; gap: 8px">
 <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 13px">Cancel</button>
 <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #b91c1c; border-radius: 6px; background: #b91c1c; color: #ffffff; font-size: 13px; font-weight: 600">Commit</button>

@@ -428,7 +428,7 @@
       "y": 20260,
       "w": 1200,
       "h": 800,
-      "title": "Result grid: edit cells and delete rows"
+      "title": "Result grid: edit cells, delete rows, add rows"
     },
     "GridEditStates.dc.html": {
       "x": 1280,
@@ -646,7 +646,7 @@
       "x": 3840,
       "y": 20260,
       "w": 440,
-      "text": "Built on 2026-11-28 and 2026-11-29:\n\n1. Grid editing works for PostgreSQL and DuckDB. The statement must read one table with a primary key.\n2. The changes stay in the grid until Commit. One transaction. Each statement must change exactly one row, else the transaction rolls back.\n3. The rule of the environment decides if a commit asks first.\n4. A temporary table, a read-only connection, and DuckDB BLOB, MAP, and UNION columns cannot change.\n5. Each panel has Maximize (Ctrl+Shift+M) and Hide in its header.\n6. Database connections: tags, a filter, and a status mark with a tooltip on each card.",
+      "text": "Built on 2026-11-28 and 2026-11-29 (new rows on 2026-11-29):\n\n1. Grid editing works for PostgreSQL and DuckDB. The statement must read one table with a primary key.\n2. Add a row (Insert) adds a new row at the end. A cell that the user does not set gets the default value of its column.\n3. The changes stay in the grid until Commit. One transaction. Each statement must change exactly one row, else the transaction rolls back.\n4. The rule of the environment decides if a commit asks first.\n5. A temporary table, a read-only connection, and DuckDB BLOB, MAP, and UNION columns cannot change.\n6. Each panel has Maximize (Ctrl+Shift+M) and Hide in its header.\n7. Database connections: tags, a filter, and a status mark with a tooltip on each card.",
       "fill": "orange"
     }
   },
