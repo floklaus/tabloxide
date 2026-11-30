@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
-import { findEngine } from '../../engines/engineStore'
+import { useEngineStore } from '../../engines/engineStore'
+import { canEditRows } from './canEditRows'
 import { activeQueryStore, useQuery } from '../../query/queryStore'
 import { useWorkspaceStore } from '../../workspace/workspaceStore'
 import {
@@ -16,15 +17,10 @@ import type { GridEditing } from './gridEditing'
 /** `true` if the engine of the connection of the tab can change rows in the grid. */
 function useCanEditRows(): boolean {
   const connectionId = useQuery((state) => state.session?.connectionId)
-  const engine = useWorkspaceStore(
-    (state) =>
-      state.workspace?.connections.find((item) => item.id === connectionId)
-        ?.engine,
-  )
-  return (
-    engine !== undefined &&
-    findEngine(engine)?.info.capabilities.rowEdit === true
-  )
+  const connections = useWorkspaceStore((state) => state.workspace?.connections)
+  // The engine list changes when a connector starts.
+  useEngineStore((state) => state.engines)
+  return canEditRows(connections ?? [], connectionId)
 }
 
 /**
