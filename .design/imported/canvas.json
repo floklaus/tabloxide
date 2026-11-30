@@ -101,7 +101,7 @@
       "y": 3180,
       "w": 1200,
       "h": 760,
-      "title": "View › Layout › Edit layout…"
+      "title": "View \u203a Layout \u203a Edit layout\u2026"
     },
     "MainDark.dc.html": {
       "x": 0,
@@ -266,7 +266,7 @@
       "y": 11700,
       "w": 820,
       "h": 660,
-      "title": "7. Preferences › Connectors",
+      "title": "7. Preferences \u203a Connectors",
       "is_interactive": true
     },
     "ViewSpecLayout.dc.html": {
@@ -309,7 +309,7 @@
       "y": 16180,
       "w": 1280,
       "h": 800,
-      "title": "Database connections (dialog, built on 2026-11-27)"
+      "title": "Database connections (dialog, built on 2026-11-27; tags, filter, compact list on 2026-11-28)"
     },
     "GitView.dc.html": {
       "x": 1360,
@@ -422,6 +422,27 @@
       "w": 1000,
       "h": 600,
       "title": "Chart view: High contrast theme"
+    },
+    "GridEdit.dc.html": {
+      "x": 0,
+      "y": 20260,
+      "w": 1200,
+      "h": 800,
+      "title": "Result grid: edit cells and delete rows"
+    },
+    "GridEditStates.dc.html": {
+      "x": 1280,
+      "y": 20260,
+      "w": 1200,
+      "h": 800,
+      "title": "Grid editing: confirm, failed commit, read-only result"
+    },
+    "Panels.dc.html": {
+      "x": 2560,
+      "y": 20260,
+      "w": 1200,
+      "h": 760,
+      "title": "Panels: maximize or hide each panel"
     }
   },
   "order": [
@@ -482,7 +503,10 @@
     "ChartView.dc.html",
     "ChartInputs.dc.html",
     "ChartStates.dc.html",
-    "ChartHighContrast.dc.html"
+    "ChartHighContrast.dc.html",
+    "GridEdit.dc.html",
+    "GridEditStates.dc.html",
+    "Panels.dc.html"
   ],
   "notes": {
     "aieach": {
@@ -610,6 +634,20 @@
       "w": 440,
       "color": "orange",
       "text": "Graph database: built on 2026-11-28 with the Neo4j connector.\n\nDifferences between the board as proposed and the build:\n1. The schema view has the two schemas \"nodes\" and \"relationships\", not a catalog with sections. Indexes and constraints are in the detail of a label.\n2. The properties come from a sample of 100 nodes or relationships. A key mark shows a node key.\n3. The graph is a view of the result, as Grid, Chart, and Profile. A graph result starts in it.\n4. The legend is a line above the graph: each label with its colour and number, then each relationship type.\n5. The layouts are Force and Circle, as two buttons. Hierarchy is not built.\n6. Expand neighbours, Hide, Copy as Cypher, and the zoom buttons are not built. The mouse wheel zooms.\n7. The list \"Nodes\" selects a node with the keyboard. The detail shows the labels, the number of relationships, and the properties.\n8. The graph shows a maximum of 500 nodes and 2,000 relationships.\n9. The grid shows a node as Cypher writes it, for example (:Person {name: \"Ann\"}).\n\nTime-series: InfluxDB 3 is built as a connector with SQL. The board for time series still shows the proposal for TimescaleDB, with a time range control that is not built."
+    },
+    "gridedit": {
+      "x": 0,
+      "y": 19980,
+      "text": "Grid editing and panels (built on 2026-11-28 and 2026-11-29)",
+      "kind": "title1",
+      "maxW": 3760
+    },
+    "grideditbuilt": {
+      "x": 3840,
+      "y": 20260,
+      "w": 440,
+      "text": "Built on 2026-11-28 and 2026-11-29:\n\n1. Grid editing works for PostgreSQL and DuckDB. The statement must read one table with a primary key.\n2. The changes stay in the grid until Commit. One transaction. Each statement must change exactly one row, else the transaction rolls back.\n3. The rule of the environment decides if a commit asks first.\n4. A temporary table, a read-only connection, and DuckDB BLOB, MAP, and UNION columns cannot change.\n5. Each panel has Maximize (Ctrl+Shift+M) and Hide in its header.\n6. Database connections: tags, a filter, and a status mark with a tooltip on each card.",
+      "fill": "orange"
     }
   },
   "designSystems": []

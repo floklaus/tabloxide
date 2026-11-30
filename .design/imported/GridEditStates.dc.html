@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid editing: confirm, failed commit, read-only result</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+button,input,select,textarea{font:inherit}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 1200px; height: 800px; padding: 24px; background: #eceef2; color: #1b1f27; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.4; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 24px">
+
+<section aria-labelledby="ges-a" style="grid-column: 1 / 3; display: flex; flex-direction: column; gap: 8px">
+<h2 id="ges-a" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">1. Commit with a confirmation: the rule of the environment asks first</h2>
+<div style="padding: 24px; border-radius: 10px; background: rgba(27, 31, 39, 0.35); display: flex; justify-content: center">
+<div role="dialog" aria-labelledby="ges-dialog" style="width: 880px; padding: 20px 24px; border-radius: 14px; background: #ffffff; box-shadow: 0 12px 32px rgba(27, 31, 39, 0.18); display: flex; flex-direction: column; gap: 14px">
+<h3 id="ges-dialog" style="margin: 0; font-size: 18px; font-weight: 600">Commit the changes?</h3>
+<p style="margin: 0; padding: 8px 12px; border: 1px solid #f3c2c2; border-radius: 8px; background: #fdf1f1; color: #1b1f27">The changes go to <strong>Shop production</strong> in one transaction.</p>
+<pre style="margin: 0; padding: 10px; border: 1px solid #e1e4ea; border-radius: 6px; background: #f4f5f7; font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap">UPDATE "public"."orders" SET "customer" = E'Tobias Wendt-Meyer' WHERE "id" = E'100486' RETURNING "id", "customer", "ordered_at", "total";
+DELETE FROM "public"."orders" WHERE "id" = E'100493';
+DELETE FROM "public"."orders" WHERE "id" = E'100507';</pre>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 13px">Cancel</button>
+<button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #b91c1c; border-radius: 6px; background: #b91c1c; color: #ffffff; font-size: 13px; font-weight: 600">Commit</button>
+</div>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="ges-b" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="ges-b" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">2. A failed commit: no change is committed, the changes stay</h2>
+<div style="padding: 12px; border: 1px solid #e1e4ea; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 10px">
+<p role="alert" style="margin: 0; padding: 8px 12px; border: 1px solid #f3c2c2; border-radius: 8px; background: #fdf1f1; color: #b91c1c; font-size: 13px">The commit failed. No change is committed. The row is not in the table now. A different session can have changed its key or deleted it. The red mark at the row number shows the row.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid #b45309; border-radius: 6px; background: #f7eee6; font-size: 13px">
+<span>2 changed rows. Not committed.</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Show SQL</button>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Discard</button>
+<button type="button" style="height: 28px; padding: 0 12px; border: 1px solid #2563eb; border-radius: 6px; background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 600">Commit</button>
+</div>
+<div role="grid" aria-label="Result rows" style="border: 1px solid #e1e4ea; border-radius: 6px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums">
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr 80px; height: 32px; align-items: center; background: #f4f5f7; border-bottom: 1px solid #e1e4ea; font-weight: 600">
+<span role="columnheader" style="padding: 0 8px; color: #5b6472; text-align: right">#</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">id</span>
+<span role="columnheader" style="padding: 0 8px">customer</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">total</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr 80px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">1</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">100481</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 8px; background: #edd6c4">Mara Lindqvist-Berg</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">86.40</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr 80px; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f4f5f7">
+<span role="rowheader" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; color: #5b6472; box-shadow: inset 3px 0 0 #b91c1c">2</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">100486</span>
+<span role="gridcell" style="padding: 0 8px">Tobias Wendt</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; background: #edd6c4">150.00</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr 80px; height: 32px; align-items: center">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">3</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">100493</span>
+<span role="gridcell" style="padding: 0 8px">Ines Carvalho</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">54.00</span>
+</div>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="ges-c" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="ges-c" style="margin: 0; color: #5b6472; font-size: 13px; font-weight: 600">3. A result that cannot change: the cause shows after a double-click</h2>
+<div style="padding: 12px; border: 1px solid #e1e4ea; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 10px">
+<p role="status" style="margin: 0; padding: 8px 12px; border: 1px solid #d5d9e0; border-radius: 8px; background: #f4f5f7; font-size: 13px">The rows of this result cannot change. The statement must read one table, without a join.</p>
+<div style="display: flex; align-items: center; gap: 14px; font-size: 13px">
+<span>▸ Columns</span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Copy cell</button>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Copy row</button>
+</div>
+<div role="grid" aria-label="Result rows" style="border: 1px solid #e1e4ea; border-radius: 6px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums">
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr; height: 32px; align-items: center; background: #f4f5f7; border-bottom: 1px solid #e1e4ea; font-weight: 600">
+<span role="columnheader" style="padding: 0 8px; color: #5b6472; text-align: right">#</span>
+<span role="columnheader" style="padding: 0 8px; text-align: right">id</span>
+<span role="columnheader" style="padding: 0 8px">name</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr; height: 32px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">1</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; outline: 2px solid #2563eb; outline-offset: -2px">100481</span>
+<span role="gridcell" style="padding: 0 8px">Mara Lindqvist</span>
+</div>
+<div role="row" style="display: grid; grid-template-columns: 48px 90px 1fr; height: 32px; align-items: center; background: #f4f5f7">
+<span role="rowheader" style="padding: 0 8px; color: #5b6472; text-align: right">2</span>
+<span role="gridcell" style="padding: 0 8px; text-align: right">100486</span>
+<span role="gridcell" style="padding: 0 8px">Tobias Wendt</span>
+</div>
+</div>
+<p style="margin: 0; color: #5b6472; font-size: 12px">No delete button: the check of the result is complete and says read-only.</p>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

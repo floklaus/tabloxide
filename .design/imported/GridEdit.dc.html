@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Result grid: edit cells and delete rows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+button,input,select,textarea{font:inherit}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 1200px; height: 800px; padding: 16px; background: #eceef2; color: #1b1f27; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.4; display: flex; flex-direction: column; gap: 8px; position: relative">
+
+<section aria-label="Results" style="flex-grow: 1; min-height: 0; background: #ffffff; border: 1px solid #e1e4ea; border-radius: 10px; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: flex-end; gap: 2px; padding: 4px 8px 0; background: #f4f5f7; border-radius: 10px 10px 0 0; border-bottom: 1px solid #e1e4ea">
+<div role="tablist" aria-label="Results views" style="display: flex; gap: 2px">
+<button type="button" role="tab" aria-selected="true" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px 8px 0 0; background: #ffffff; color: #1b1f27; font-size: 13px; font-weight: 600">Results</button>
+<button type="button" role="tab" aria-selected="false" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px 8px 0 0; background: none; color: #5b6472; font-size: 13px">Plan</button>
+<button type="button" role="tab" aria-selected="false" style="height: 32px; padding: 0 14px; border: 0; border-radius: 8px 8px 0 0; background: none; color: #5b6472; font-size: 13px">Git console</button>
+</div>
+</div>
+
+<div style="flex-grow: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px">
+
+<div role="status" style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 10px; border: 1px solid #b45309; border-radius: 6px; background: #f7eee6; font-size: 13px">
+<span>1 changed row and 2 deleted rows. Not committed.</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Show SQL</button>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Discard</button>
+<button type="button" style="height: 28px; padding: 0 12px; border: 1px solid #2563eb; border-radius: 6px; background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 600">Commit</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px">
+<div role="group" aria-label="View of the result" style="display: flex; gap: 4px">
+<button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 1px solid #b45309; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px; font-weight: 600">Grid</button>
+<button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Chart</button>
+<button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Profile</button>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px; font-size: 13px">
+<span>▸ Columns</span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Copy cell</button>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Copy row</button>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Restore the 2 rows</button>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 13px">Clear the row selection</button>
+</div>
+
+<div role="grid" aria-label="Result rows" style="flex-grow: 1; min-height: 0; border: 1px solid #e1e4ea; border-radius: 6px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums">
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; background: #f4f5f7; border-bottom: 1px solid #e1e4ea; font-weight: 600">
+<span role="columnheader" style="padding: 0 10px; color: #5b6472; text-align: right">#</span>
+<span role="columnheader" style="padding: 0 10px; text-align: right">id</span>
+<span role="columnheader" style="padding: 0 10px">customer</span>
+<span role="columnheader" style="padding: 0 10px">ordered_at</span>
+<span role="columnheader" style="padding: 0 10px; text-align: right">total</span>
+<span></span>
+</div>
+
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 10px; color: #5b6472; text-align: right">1</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100481</span>
+<span role="gridcell" style="padding: 0 10px">Mara Lindqvist</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-24 08:12:44+01</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">86.40</span>
+<span></span>
+</div>
+
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f4f5f7">
+<span role="rowheader" style="padding: 0 10px; color: #5b6472; text-align: right">2</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100486</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 10px; background: #edd6c4" title="Changed. Not committed.">Tobias Wendt-Meyer</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-24 09:47:02+01</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">142.90</span>
+<span></span>
+</div>
+
+<div role="row" aria-selected="true" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f6e3e3; color: #5b6472; text-decoration: line-through">
+<span role="rowheader" title="This row will be deleted." style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; background: #c9dafb; color: #1b1f27; text-decoration: none">3</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100493</span>
+<span role="gridcell" style="padding: 0 10px">Ines Carvalho</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-24 13:05:19+01</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">54.00</span>
+<span></span>
+</div>
+
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f4f5f7">
+<span role="rowheader" style="padding: 0 10px; color: #5b6472; text-align: right">4</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100502</span>
+<span role="gridcell" style="padding: 0 10px">Jonas Albers</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-25 07:58:31+01</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">219.70</span>
+<span></span>
+</div>
+
+<div role="row" aria-selected="true" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f6e3e3; color: #5b6472; text-decoration: line-through">
+<span role="rowheader" title="This row will be deleted." style="height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; background: #c9dafb; color: #1b1f27; text-decoration: none">5</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100507</span>
+<span role="gridcell" style="padding: 0 10px">Lea Hoffmann</span>
+<span role="gridcell" style="padding: 0 10px; font-style: italic">NULL</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">38.50</span>
+<span></span>
+</div>
+
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f4f5f7">
+<span role="rowheader" style="padding: 0 10px; color: #5b6472; text-align: right">6</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100511</span>
+<span role="gridcell" style="padding: 0 10px">Pieter de Vries</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-25 16:40:57+01</span>
+<span role="gridcell" style="height: 100%; padding: 0"><label for="ge-edit" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">New value of total</label><textarea id="ge-edit" rows="1" style="width: 100%; height: 100%; padding: 6px 10px; border: 2px solid #2563eb; background: #ffffff; color: #1b1f27; font-size: 13px; line-height: 1.4; text-align: right; resize: none; outline: none">96.30</textarea></span>
+<span></span>
+</div>
+
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea">
+<span role="rowheader" style="padding: 0 10px; color: #5b6472; text-align: right">7</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100519</span>
+<span role="gridcell" style="height: 100%; display: flex; align-items: center; padding: 0 10px; outline: 2px solid #2563eb; outline-offset: -2px">Sofia Marchetti</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-26 08:03:12+01</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">175.20</span>
+<span></span>
+</div>
+
+<div role="row" style="display: grid; grid-template-columns: 64px 120px 220px 240px 120px 1fr; height: 34px; align-items: center; border-bottom: 1px solid #e1e4ea; background: #f4f5f7">
+<span role="rowheader" style="padding: 0 10px; color: #5b6472; text-align: right">8</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">100524</span>
+<span role="gridcell" style="padding: 0 10px">Emil Novak</span>
+<span role="gridcell" style="padding: 0 10px">2026-11-26 10:31:45+01</span>
+<span role="gridcell" style="padding: 0 10px; text-align: right">64.80</span>
+<span></span>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="color: #5b6472; font-size: 12px"><strong style="color: #1b1f27; font-weight: 600">21 ms</strong> · 8 rows</span>
+<span aria-hidden="true" style="color: #5b6472; font-size: 12px">·</span>
+<button type="button" style="padding: 0; border: 0; background: none; color: #2563eb; font-size: 12px; text-decoration: underline">Explain</button>
+<span style="flex-grow: 1"></span>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid #d5d9e0; border-radius: 6px; background: #ffffff; color: #1b1f27; font-size: 12px">Export CSV</button>
+</div>
+
+</div>
+</section>
+
+<div role="menu" aria-label="Actions for the cell of customer" style="position: absolute; left: 360px; top: 566px; width: 256px; padding: 4px; border: 1px solid #d5d9e0; border-radius: 8px; background: #ffffff; box-shadow: 0 8px 24px rgba(27, 31, 39, 0.16); font-size: 13px">
+<button type="button" role="menuitem" style="width: 100%; height: 30px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: #eaf1fe; color: #1b1f27; text-align: left"><span style="flex-grow: 1">Edit the cell</span><span style="color: #5b6472; font-size: 12px">F2</span></button>
+<button type="button" role="menuitem" style="width: 100%; height: 30px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #1b1f27; text-align: left">Set to NULL</button>
+<button type="button" role="menuitem" aria-disabled="true" style="width: 100%; height: 30px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #7f8898; text-align: left">Undo the change of the cell</button>
+<div role="separator" style="height: 1px; margin: 4px 0; background: #e1e4ea"></div>
+<button type="button" role="menuitem" style="width: 100%; height: 30px; padding: 0 10px; display: flex; align-items: center; border: 0; border-radius: 4px; background: none; color: #1b1f27; text-align: left"><span style="flex-grow: 1">Delete the row</span><span style="color: #5b6472; font-size: 12px">Delete</span></button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
