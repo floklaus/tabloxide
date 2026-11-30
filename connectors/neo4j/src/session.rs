@@ -663,7 +663,7 @@ impl Session for Neo4jSession {
                         .and_then(|id| current.get(&id)),
                     _ => None,
                 };
-                edit::plan(target, change, node).map(|planned| format!("{};", planned.display()))
+                edit::plan(target, change, node).map(|planned| planned.display())
             })
             .collect()
     }
