@@ -12,6 +12,7 @@ import {
   MONGODB,
   MYSQL,
   hasParams,
+  isDatabaseOptional,
   hasToken,
   isFileEngine,
   issueFor,
@@ -228,7 +229,11 @@ export function ConnectionForm({
                 )}
               </Field>
               <Field
-                label={isMysql ? 'Database (optional)' : 'Database'}
+                label={
+                  isDatabaseOptional(draft.engine)
+                    ? 'Database (optional)'
+                    : 'Database'
+                }
                 error={error('database')}
               >
                 {(props) => (

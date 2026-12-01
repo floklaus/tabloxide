@@ -50,6 +50,13 @@ const NEO4J_DEFAULTS = { engine: 'neo4j', database: 'neo4j', user: 'neo4j' }
 
 /** MySQL: the database is optional, and the socket is a file. */
 export const MYSQL: Engine = 'mysql'
+/** SQL Server: the database is optional. Without it, the login opens its default database. */
+export const SQLSERVER: Engine = 'sqlserver'
+
+/** `true` if a connection of the engine can have no database. */
+export function isDatabaseOptional(engine: Engine): boolean {
+  return engine === MYSQL || engine === SQLSERVER
+}
 
 /** `true` if the secret of a connection of the engine is a token, without a user. */
 export function hasToken(engine: Engine): boolean {
@@ -58,7 +65,7 @@ export function hasToken(engine: Engine): boolean {
 
 /** `true` if the connector of the engine reads extra parameters. */
 export function hasParams(engine: Engine): boolean {
-  return engine !== INFLUXDB && engine !== MYSQL
+  return engine !== INFLUXDB && engine !== MYSQL && engine !== SQLSERVER
 }
 const AUTH_SOURCE_PARAM = 'authSource'
 const SRV_PARAM = 'srv'
