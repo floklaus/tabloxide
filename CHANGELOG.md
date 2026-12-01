@@ -77,6 +77,16 @@ The section `Unreleased` collects the changes after the last release. Before you
 - The grid changes, deletes, and adds the rows of a table with a primary key. A table of InnoDB commits in one transaction.
 - `docs/user/mysql.md` describes the connection.
 
+### SQL Server
+
+- The engine list has the connector **SQL Server**. It connects to SQL Server 2016 and newer with a SQL Server login. The four TLS modes work as for PostgreSQL. A redirection of Azure SQL opens the new address.
+- Tabloxide knows T-SQL: names in square brackets, and batches with variables or a routine up to a line with only `GO`. The editor and the formatter use the T-SQL dialect.
+- A large result comes in pages, and **Cancel** stops a statement with the Attention signal of the protocol. The connection stays open.
+- The schema view shows the schemas, the tables, the views, the columns, the indexes with `INCLUDE` columns, and the constraints.
+- **Explain** shows the estimated plan, and **Explain and measure** the actual plan, as steps. Hints show missing indexes and the warnings of SQL Server.
+- The grid changes, deletes, and adds the rows of a table with a primary key, in one transaction. A new row gets its identity value.
+- `docs/user/sqlserver.md` describes the connection.
+
 ### SQL dialects
 
 - Tabloxide reads the SQL of MySQL, SQL Server, and Oracle with the rules of each dialect. For example, a PL/SQL block runs up to a line with only `/`, and a T-SQL batch with variables runs up to a line with only `GO`.
@@ -115,6 +125,7 @@ The section `Unreleased` collects the changes after the last release. Before you
 - MongoDB: the grid changes, deletes, and adds the documents of a `find()` result with `_id`. A changed field keeps its type. A replica set and a sharded cluster commit in one transaction. On a single server, the changes run one by one after a confirmation, and the changes before a failure stay.
 - Neo4j: the grid changes, deletes, and adds the nodes of a `MATCH (p:Label) … RETURN p` result. The items of RETURN can also be properties such as `p.name` and `elementId(p)`. A changed property keeps its type. The JSON of a node cell changes its labels and properties. A commit is one transaction. A node with relationships cannot be deleted.
 - MySQL: the grid changes, deletes, and adds the rows of a table with a primary key. A table of InnoDB commits in one transaction. A table without transactions, for example of MyISAM, gets the changes one by one after a confirmation.
+- SQL Server: the grid changes, deletes, and adds the rows of a table with a primary key, in one transaction. An identity column and a computed column cannot change.
 - InfluxDB 3: the grid adds rows to the result of `SELECT … FROM <measurement>`. InfluxDB 3 cannot change or delete points, so the grid cannot do it either. Each value must fit the type of its field. A row without a time gets the time of the commit. A commit writes all new rows or no row.
 
 ### Connections menu

@@ -118,6 +118,16 @@ The rules are those of PostgreSQL, with these differences:
 - Enter a binary value as `0x` and hexadecimal digits, for example `0xBEEF`, and a `BIT` value as `b'101'` or a number. Columns of the types geometry and vector, and generated columns, cannot change.
 - A new row without its key gets the `AUTO_INCREMENT` value that MySQL gives it.
 
+### 1.6 SQL Server
+
+The rules are those of PostgreSQL, with these differences:
+
+- Put a name in square brackets. `SELECT TOP (n)` is permitted.
+- A commit is one transaction.
+- An identity column and a computed column cannot change. A new row gets its identity value from SQL Server.
+- Enter a binary value as `0x` and hexadecimal digits. Columns of the types `geography`, `geometry`, `hierarchyid`, `sql_variant`, and `rowversion` cannot change.
+- A view and a temporary table cannot change.
+
 ## 2. Change a cell
 
 1. Double-click the cell. You can also select the cell and push **F2** or **Enter**.

@@ -472,3 +472,50 @@ The product owner made these decisions on 2026-11-30: connectors for MySQL, SQL 
 - **MariaDB.** No test proves MariaDB. Its plans are text only.
 - **Authentication plugins.** The driver knows `caching_sha2_password`, `mysql_native_password`, and `mysql_clear_password`. Kerberos and LDAP are not in the scope.
 
+## 15. SQL Server, the fifth connector
+
+The SQL Server connector uses the driver `tiberius` with TDS 7.3 and rustls. This is backlog item R3. The T-SQL dialect of the core is in section 14.1.
+
+### 15.1 The connection task and the stop
+
+- As for MySQL, one task owns the connection, because a result stream of `tiberius` borrows it (section 14.2).
+- TDS has a stop message: the Attention signal. `Client::cancel_query` sends it, but it needs the connection. Thus a cancel and the end of the query timeout are a signal to the active job (`Signal::guard`). The job drops the stream and sends the Attention. The server stops the batch, and the connection stays usable.
+- `cancel_query` of `tiberius` 0.13.0 reads only one message after the Attention. The server sends the acknowledgement in the next message. The workspace thus uses a patched copy in `vendor/tiberius` (`vendor/tiberius/PATCHES.md`), until a release has the fix. The fork `tiberius-ng` has the same fault.
+- A result that closes before its end gets the Attention too.
+
+### 15.2 Connection settings
+
+- Host and port, a SQL Server login, and an optional database. A named instance needs the SQL Server Browser, which the connector does not use. Windows and Microsoft Entra ID authentication are not in the scope (backlog item R9).
+- The TLS modes: `disable` is no encryption, and `prefer` is encryption if the server has it. `require` is encryption without a check of the certificate. `verify-full` checks the certificate with the roots of the system.
+- A redirection of the server, for example in Azure SQL, opens the new address, a maximum of two times.
+- SQL Server has no read-only session. A read-only profile asks for a readable secondary replica (`ApplicationIntent=ReadOnly`), and the connector runs only `SELECT` and `WITH` statements without a write word.
+
+### 15.3 Results and catalog
+
+- The connector writes the text of each value itself. The date and time types get the digits of their scale. `datetimeoffset` gets the local time and the offset. Binary values show as `0x…`, and `bit` as `1` or `0`.
+- `tiberius` does not pass on the DONE and INFO tokens. Thus the row count of a statement without rows comes from `SELECT @@ROWCOUNT` after it, and `PRINT` gives no message.
+- A batch with more than one result set shows the first one. The job reads the rest of the batch, so that its other statements run.
+- The catalog reads the `sys` views of the database of the connection. The schemas of the fixed database roles are system schemas.
+
+### 15.4 Plans
+
+- `SET SHOWPLAN_XML ON` gives the estimated plan without a run. `SET STATISTICS XML ON` runs the statement and adds a result set with the actual plan. The job turns the option off again after each plan, also after a failure.
+- A small reader of `quick-xml` makes the XML into elements. Each `RelOp` is a step. Its child steps are the `RelOp` elements below it, without other steps between them.
+- The cost and the time of SQL Server include the child steps. The plan view gets the cost and the time of the step without its children. A step without measured values, for example `Compute Scalar`, gets the values of its first child.
+- The missing indexes of the plan and the warnings of the steps become hints.
+
+### 15.5 Changes in the grid
+
+- The check uses the source parser of the core with the T-SQL dialect, which accepts `TOP`. A statement without a schema gets `SCHEMA_NAME()`. A view and a temporary table cannot change.
+- An identity column and a computed column cannot change, but an identity key finds the row. Columns of `geography`, `geometry`, `hierarchyid`, `sql_variant`, and `rowversion` cannot change, and they cannot be a key.
+- Each change is one batch through `sp_executesql`, with `SELECT @@ROWCOUNT` after the statement. An insert also reads `SCOPE_IDENTITY()`, which works only in its own batch. The commit then reads the row back by its key.
+- The transaction statements run as plain batches. In `sp_executesql`, the server refuses a change of the transaction count.
+- The values go as `nvarchar` parameters, and SQL Server converts them. A binary column gets a `varbinary` parameter. A value of `datetime` and `smalldatetime` gets a `T` between the date and the time, so that the date format of the session language does not change it.
+
+### 15.6 Open points
+
+- **The first release.** The tag `connector-sqlserver-v0.1.0` builds the packages. The signed index needs the signature of the product owner.
+- **The patched driver.** Remove `vendor/tiberius` when a release of `tiberius` has a correct `cancel_query`.
+- **Messages.** `PRINT` and the warnings of the server need the INFO tokens, which `tiberius` does not pass on.
+- **Azure.** No test proves Azure SQL Database or Azure SQL Managed Instance.
+
