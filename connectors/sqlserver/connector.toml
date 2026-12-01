@@ -1,0 +1,8 @@
+engine = "sqlserver"
+display_name = "SQL Server"
+version = "0.1.0"
+protocol = 1
+program = "tabloxide-connector-sqlserver"
+language = "sql-tsql"
+default_port = 1433
+publisher = "Tabloxide project"
