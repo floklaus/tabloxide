@@ -6,6 +6,10 @@ The section `Unreleased` collects the changes after the last release. Before you
 
 ## Unreleased
 
+## 0.1.0 (2026-12-01)
+
+This is the first release.
+
 ### Charts
 
 - A result with rows has a view switch with **Grid** and **Chart**. The chart shows the loaded rows as a line chart, an area chart, a bar chart, a scatter plot, a histogram, or a single value.
@@ -151,10 +155,6 @@ The section `Unreleased` collects the changes after the last release. Before you
 ### Execution plans of a connector
 
 - Explain is now available for the engine of a connector, for example MongoDB, after the first connect. Before, the application said that the engine gives no execution plan.
-
-## 0.1.0 (2026-11-26)
-
-This is the first release.
 
 ### Workspace and connections
 
