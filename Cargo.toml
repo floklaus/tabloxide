@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "connectors/*", "src-tauri"]
+# A patched copy of a crate. Refer to `vendor/tiberius/PATCHES.md`.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,3 +27,7 @@ debug = "line-tables-only"
 [profile.dev.package.libduckdb-sys]
 opt-level = 2
 debug = false
+
+[patch.crates-io]
+# The fix of `Client::cancel_query`. Refer to `vendor/tiberius/PATCHES.md`.
+tiberius = { path = "vendor/tiberius" }

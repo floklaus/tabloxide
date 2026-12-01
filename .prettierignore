@@ -11,3 +11,4 @@ ui/src/bindings.ts
 .agents/
 skills-lock.json
 .design/
+vendor/
