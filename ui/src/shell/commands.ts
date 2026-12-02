@@ -7,7 +7,10 @@ import {
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { commands as backend } from '../bindings'
-import { explainSelection, useInlineChange } from '../assistant/inlineChange'
+import {
+  explainSelection,
+  useInlineChange,
+} from '../assistant/inlineChangeStore'
 import { invalidateCatalog } from '../completion/catalogCache'
 import { useConnectionStore } from '../connections/connectionStore'
 import { activeEditor } from '../editor/editorBridge'

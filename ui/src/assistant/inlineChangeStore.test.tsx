@@ -10,7 +10,7 @@ import { makeProfile, makeWorkspace } from '../test/fixtures'
 import { useWorkspaceStore } from '../workspace/workspaceStore'
 import { AssistantPanel } from './AssistantPanel'
 import { useAssistantStore } from './assistantStore'
-import { useInlineChange } from './inlineChange'
+import { useInlineChange } from './inlineChangeStore'
 
 vi.mock('../bindings', async () =>
   (await import('../test/mockBindings')).createBindingsMock(),

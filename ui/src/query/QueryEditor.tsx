@@ -14,7 +14,7 @@ import {
   explainSelection,
   inlineChangeKey,
   useInlineChange,
-} from '../assistant/inlineChange'
+} from '../assistant/inlineChangeStore'
 import type { RunTarget } from '../bindings'
 import { combineSources } from '../completion/combine'
 import { completeSql } from '../completion/sqlCompletion'

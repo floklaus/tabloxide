@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { Icon } from '../shell/icons'
 import { sqlTabIdOf, useTabsStore } from '../tabs/tabsStore'
-import { useInlineChange } from './inlineChange'
+import { useInlineChange } from './inlineChangeStore'
 
 const NOTE =
   'A request sends the selection, the instruction, and the structure of the database. It sends no rows.'
