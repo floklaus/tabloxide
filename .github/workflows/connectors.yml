@@ -75,7 +75,9 @@ jobs:
       # The package does not contain debug symbols. This makes the download
       # smaller (MongoDB: 5.0 MB instead of 5.7 MB). Only the connectors
       # use this setting. The release build of the app does not change.
+      # Bash also on Windows: the command uses $ENGINE, which PowerShell does not read.
       - name: Build the connector
+        shell: bash
         env:
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: cargo build --release --locked -p "tabloxide-connector-$ENGINE" --target ${{ matrix.target }}
