@@ -293,6 +293,5 @@ This is the first release.
 - The application can update itself only when the release has update files. A release without the updater key has no update files.
 - The macOS installer is for Apple silicon only.
 - A person did not test the application with a screen reader.
-- The download of connectors needs the signed list of connectors on tabloxide.org. Until the project publishes it, you can install a connector only from a file.
 - The AI cannot read the plan of a MongoDB statement yet. This needs a new release of the MongoDB connector.
 - The commit tab has no AI action and no line counts.
